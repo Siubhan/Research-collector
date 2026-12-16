@@ -5,20 +5,35 @@ const vm = require("node:vm");
 
 function start() {
   let data = {};
-  let listener;
+  let listener, onMenuClick, onChange;
+  const menus = new Map();
   const browser = {
-    storage: { local: {
+    storage: { onChanged: { addListener(fn) { onChange = fn; } }, local: {
       get: async () => structuredClone(data),
-      set: async changes => Object.assign(data, structuredClone(changes))
+      set: async changes => {
+        Object.assign(data, structuredClone(changes));
+        onChange({ sessions: { newValue: data.sessions } }, "local");
+      }
     } },
-    contextMenus: { create() {}, onClicked: { addListener() {} } },
+    contextMenus: {
+      create(item) { menus.set(item.id, item); },
+      update(id, fields) { Object.assign(menus.get(id), fields); },
+      remove(id) {
+        menus.delete(id);
+        for (const item of menus.values()) if (item.parentId === id) menus.delete(item.id);
+      },
+      onClicked: { addListener(fn) { onMenuClick = fn; } }
+    },
     runtime: { onMessage: { addListener(fn) { listener = fn; } } }
   };
   const ctx = vm.createContext({ browser, URL });
   for (const script of require("../manifest.json").background.scripts) {
     vm.runInContext(fs.readFileSync(require.resolve("../" + script), "utf8"), ctx);
   }
-  return (type, fields = {}) => new Promise(resolve => listener({ type, ...fields }, null, resolve));
+  const send = (type, fields = {}) => new Promise(resolve => listener({ type, ...fields }, null, resolve));
+  send.menus = menus;
+  send.select = menuItemId => onMenuClick({ menuItemId, selectionText: "Selected" }, { url: "https://example.org" });
+  return send;
 }
 
 const entry = { text: "Quote", url: "https://example.org", tags: ["A"], favorite: true };
@@ -56,4 +71,24 @@ test("trash restores a quote and purges a work", async () => {
   await send("CHANGE_TRASH", { id: activeSession, restore: false });
   assert.equal((await send("GET_TRASH")).length, 0);
   assert.equal((await send("GET_SESSIONS")).sessions[activeSession], undefined);
+});
+
+test("one-off saves from popup and selection menu keep the active work", async () => {
+  const send = start();
+  const { activeSession: target } = await send("GET_SESSIONS");
+  const { id } = await send("CREATE_SESSION", { name: "Current" });
+  await send("RENAME_SESSION", { sessionId: target, name: "Other" });
+  const item = "save-in:" + target;
+  assert.equal(send.menus.get(item).title, "Other");
+  await send("ADD_ENTRY", { sessionId: target, entry });
+  await send.select(item);
+  await send.select("save-quote");
+  const state = await send("GET_SESSIONS");
+  assert.equal(state.activeSession, id);
+  assert.equal(state.sessions[target].entries.length, 2);
+  assert.equal(state.sessions[id].entries.length, 1);
+  await send("DELETE_SESSION", { sessionId: target });
+  assert.equal(send.menus.has(item), false);
+  assert.equal((await send("ADD_ENTRY", { sessionId: target, entry })).ok, false);
+  assert.equal((await send("GET_SESSIONS")).sessions[id].entries.length, 1);
 });

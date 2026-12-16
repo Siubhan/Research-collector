@@ -7,11 +7,13 @@ async function init() {
   const session = sessions[activeSession];
   if (!session) return;
 
-  document.getElementById("session-name").textContent = session.name;
-  const dot = document.getElementById("session-dot");
-  dot.style.background = session.color || "#7c6af7";
-
-  document.getElementById("btn-save").addEventListener("click", async () => {
+  const destination = document.getElementById("destination");
+  destination.add(new Option("Текущая · " + session.name, ""));
+  for (const work of Object.values(sessions)) {
+    if (work.id !== activeSession) destination.add(new Option(work.name, work.id));
+  }
+  const btn = document.getElementById("btn-save");
+  btn.addEventListener("click", async () => {
     const text = document.getElementById("input-text").value.trim();
     if (!text) return;
 
@@ -22,13 +24,20 @@ async function init() {
     const title = document.getElementById("input-title").value.trim();
     const comment = document.getElementById("input-comment").value.trim();
 
-    await send({ type: "ADD_ENTRY", entry: { text, url, pageTitle, title, comment } });
+    const result = await send({
+      type: "ADD_ENTRY", sessionId: destination.value || activeSession,
+      entry: { text, url, pageTitle, title, comment }
+    });
+    if (!result.ok) {
+      btn.textContent = "Не сохранено. Проверьте работу";
+      return;
+    }
+    destination.value = "";
 
     document.getElementById("input-text").value = "";
     document.getElementById("input-title").value = "";
     document.getElementById("input-comment").value = "";
 
-    const btn = document.getElementById("btn-save");
     btn.textContent = "Сохранено ✓";
     setTimeout(() => { btn.textContent = "Сохранить цитату"; }, 1500);
   });

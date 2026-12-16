@@ -54,7 +54,42 @@ async function loadAll() {
 
 // ─── Sessions render ──────────────────────────────────────────────────────────
 
+const picker = document.getElementById("work-picker");
+const workSearch = document.getElementById("work-search");
+
+function filterWorks() {
+  const query = workSearch.value.trim().toLowerCase();
+  const list = document.getElementById("sessions-list");
+  for (const row of list.children) {
+    row.hidden = !row.querySelector(".chip-name").title.toLowerCase().includes(query);
+  }
+  list.classList.toggle("no-match", !list.querySelector(".session-chip:not([hidden])"));
+}
+
+workSearch.addEventListener("input", filterWorks);
+picker.addEventListener("toggle", () => {
+  if (picker.open) {
+    workSearch.focus();
+  } else {
+    workSearch.value = "";
+    filterWorks();
+  }
+});
+document.addEventListener("click", event => {
+  if (!event.composedPath().includes(picker)) picker.open = false;
+});
+picker.addEventListener("keydown", event => {
+  if (event.key === "Escape") {
+    picker.open = false;
+    picker.querySelector("summary").focus();
+  }
+});
+
 function renderSessions() {
+  const active = state.sessions[state.activeSession];
+  document.getElementById("work-dot").style.background = active.color || "#7c6af7";
+  document.getElementById("work-count").textContent = active.entries.length;
+  document.getElementById("session-name").title = active.name;
   const list = document.getElementById("sessions-list");
   list.innerHTML = "";
   const sessions = Object.values(state.sessions);
@@ -63,7 +98,7 @@ function renderSessions() {
     chip.className = "session-chip" + (s.id === state.activeSession ? " active" : "");
     chip.innerHTML = `
       <span class="chip-dot" style="background:${s.color || "#7c6af7"}"></span>
-      <span class="chip-name">${escapeHtml(s.name)}</span>
+      <button class="chip-name">${escapeHtml(s.name)}</button>
       <span class="chip-count" title="Количество цитат">${s.entries.length}</span>
       <button class="chip-edit" title="Редактировать">✎</button>
       <button class="chip-del" title="Удалить">×</button>
@@ -71,6 +106,7 @@ function renderSessions() {
     chip.querySelector(".chip-name").title = s.name;
     chip.querySelector(".chip-edit").addEventListener("click", e => {
       e.stopPropagation();
+      picker.open = false;
       openSessionModal(s);
     });
     const deleteButton = chip.querySelector(".chip-del");
@@ -80,6 +116,7 @@ function renderSessions() {
     }
     deleteButton.addEventListener("click", async e => {
       e.stopPropagation();
+      picker.open = false;
       if (!await confirmDelete(`Удалить работу «${s.name}»? Цитат в работе — ${s.entries.length}.`)) return;
       const res = await send({ type: "DELETE_SESSION", sessionId: s.id });
       if (res.ok) {
@@ -89,7 +126,9 @@ function renderSessions() {
       }
     });
     chip.addEventListener("click", async () => {
-      await send({ type: "SWITCH_SESSION", sessionId: s.id });
+      picker.open = false;
+      const result = await send({ type: "SWITCH_SESSION", sessionId: s.id });
+      if (!result.ok) return loadAll();
       state.activeSession = s.id;
       activeColorFilter = "";
       renderSessions();
@@ -98,6 +137,7 @@ function renderSessions() {
     });
     list.appendChild(chip);
   });
+  filterWorks();
 }
 
 // ─── Color filter ─────────────────────────────────────────────────────────────

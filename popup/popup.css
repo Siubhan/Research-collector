@@ -75,3 +75,7 @@ textarea:focus, input:focus { outline: 2px solid var(--accent); border-color: tr
   cursor: pointer; padding: 2px 4px; font-size: 14px;
 }
 .icon-btn:hover { color: var(--text); }
+#destination {
+  min-width: 0; background: var(--surface); color: var(--text);
+  border: 1px solid var(--border); border-radius: 6px; padding: 6px;
+}

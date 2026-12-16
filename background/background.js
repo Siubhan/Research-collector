@@ -116,9 +116,10 @@ async function deleteSession(sessionId) {
 
 // ─── Entry operations ─────────────────────────────────────────────────────────
 
-async function addEntry(entry) {
+async function addEntry(entry, sessionId) {
   const data = await getData();
-  const session = data.sessions[data.activeSession];
+  const session = data.sessions[sessionId ?? data.activeSession];
+  if (!session?.entries) return { ok: false, error: "Session not found" };
   session.entries.push({ id: generateId(), ...entry, savedAt: Date.now() });
   await setData(data);
   return { ok: true };
@@ -254,8 +255,43 @@ browser.contextMenus.create({
   contexts: ["selection"]
 });
 
+const menuPrefix = "save-in:";
+const menuNames = new Map();
+
+function syncWorkMenus(sessions = {}) {
+  const works = Object.values(sessions);
+  if (works.length < 2) {
+    if (menuNames.size) browser.contextMenus.remove("save-in");
+    menuNames.clear();
+    return;
+  }
+  if (!menuNames.size) {
+    browser.contextMenus.create({ id: "save-in", title: "Сохранить цитату в…", contexts: ["selection"] });
+  }
+  for (const id of menuNames.keys()) {
+    if (!sessions[id]) {
+      browser.contextMenus.remove(menuPrefix + id);
+      menuNames.delete(id);
+    }
+  }
+  for (const { id, name } of works) {
+    if (menuNames.get(id) === name) continue;
+    const title = name.replaceAll("&", "&&");
+    if (menuNames.has(id)) browser.contextMenus.update(menuPrefix + id, { title });
+    else browser.contextMenus.create({ id: menuPrefix + id, parentId: "save-in", title, contexts: ["selection"] });
+    menuNames.set(id, name);
+  }
+}
+
+browser.storage.local.get("sessions").then(data => syncWorkMenus(data.sessions));
+browser.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes.sessions) syncWorkMenus(changes.sessions.newValue);
+});
+
 browser.contextMenus.onClicked.addListener(async (info, tab) => {
-  if (info.menuItemId !== "save-quote") return;
+  const id = String(info.menuItemId);
+  if (id !== "save-quote" && !id.startsWith(menuPrefix)) return;
+  const sessionId = id === "save-quote" ? undefined : id.slice(menuPrefix.length);
 
   const text = info.selectionText.trim();
   if (!text) return;
@@ -263,7 +299,7 @@ browser.contextMenus.onClicked.addListener(async (info, tab) => {
   const sourceUrl = buildSourceUrl(text, tab.url);
   const favicon = getFaviconUrl(tab.url);
 
-  await addEntry({
+  const result = await addEntry({
     text,
     url: sourceUrl,
     pageTitle: tab.title || "",
@@ -271,10 +307,13 @@ browser.contextMenus.onClicked.addListener(async (info, tab) => {
     title: "",
     comment: "",
     color: ""
-  });
+  }, sessionId);
 
   try {
-    await browser.tabs.sendMessage(tab.id, { type: "SHOW_TOAST", text: "Цитата сохранена 📌" });
+    await browser.tabs.sendMessage(tab.id, {
+      type: "SHOW_TOAST",
+      text: result.ok ? "Цитата сохранена 📌" : "Работа недоступна. Цитата не сохранена"
+    });
   } catch {}
 });
 
@@ -288,7 +327,7 @@ browser.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       case "RENAME_SESSION":   return renameSession(msg.sessionId, msg.name, msg.color);
       case "SWITCH_SESSION":   return switchSession(msg.sessionId);
       case "DELETE_SESSION":   return deleteSession(msg.sessionId);
-      case "ADD_ENTRY":        return addEntry(msg.entry);
+      case "ADD_ENTRY":        return addEntry(msg.entry, msg.sessionId);
       case "UPDATE_ENTRY":     return updateEntry(msg.entryId, msg.fields);
       case "DELETE_ENTRY":     return deleteEntry(msg.entryId);
       case "MOVE_ENTRY":       return moveEntry(msg.entryId, msg.targetSessionId);

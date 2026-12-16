@@ -18,18 +18,25 @@
 
     <!-- Сессии -->
     <section class="sessions-panel">
-      <div class="panel-row">
-        <h2 class="panel-title">Работы</h2>
-        <button id="btn-new-session" class="chip-btn">＋ Новая</button>
-      </div>
-      <div id="sessions-list" class="sessions-list"></div>
+      <details id="work-picker">
+        <summary title="Выбрать работу">
+          <span id="work-dot" class="chip-dot"></span>
+          <span id="session-name">—</span>
+          <span id="work-count" class="chip-count"></span>
+        </summary>
+        <div class="work-menu">
+          <input type="search" class="modal-input" id="work-search" placeholder="Найти работу…" aria-label="Найти работу" />
+          <div id="sessions-list" class="sessions-list"></div>
+        </div>
+      </details>
+      <button id="btn-new-session" class="chip-btn" title="Создать работу">＋ Новая</button>
     </section>
 
     <!-- Записи текущей сессии -->
     <section class="entries-panel">
       <div class="panel-row">
         <h2 class="panel-title">
-          Цитаты: <span id="session-name" class="accent">—</span>
+          Цитаты
         </h2>
         <div class="export-row">
           <button id="btn-export-json" class="chip-btn">JSON</button>
