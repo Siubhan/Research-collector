@@ -66,7 +66,7 @@ const labels = {
   "Светлая": "Light",
   "Тёмная": "Dark",
   "Горячие клавиши": "Keyboard shortcuts",
-  "Поиск в боковой панели": "Search in the sidebar",
+  "Поиск в библиотеке": "Search in the library",
   "Закрыть окно или завершить выделение": "Close dialog or end selection"
 };
 

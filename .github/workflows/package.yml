@@ -1,4 +1,4 @@
-name: Test and package Firefox extension
+name: Test and package Firefox and Opera extensions
 on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
@@ -10,10 +10,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - run: bash scripts/package.sh --opera
       - run: node --test tests/*.test.cjs
-      - run: bash scripts/package.sh
       - uses: actions/upload-artifact@v4
         with:
           name: research-collector
-          path: web-ext-artifacts/*.zip
+          path: web-ext-artifacts/research-collector-[0-9]*.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: research-collector-opera
+          path: web-ext-artifacts/research-collector-opera-*.zip
           if-no-files-found: error

@@ -199,71 +199,7 @@ async function moveEntries(moves) {
   return { ok: true, undo };
 }
 
-async function exportJson() {
-  const data = await getData();
-  const session = data.sessions[data.activeSession];
-  const blob = new Blob([JSON.stringify(session, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  await browser.downloads.download({
-    url,
-    filename: `${session.name.replace(/\s+/g, "_")}_sources.json`,
-    saveAs: true
-  });
-  return { ok: true };
-}
-
-async function exportTxt() {
-  const data = await getData();
-  const session = data.sessions[data.activeSession];
-  const text = session.entries.map((e, i) => {
-    let out = `[${i + 1}]${e.title ? " " + e.title : ""}\n${e.text}\n    — ${e.pageTitle}\n    ${e.url}\n    (сохранено: ${new Date(e.savedAt).toLocaleString("ru")})`;
-    if (e.comment) out += `\n    Комментарий: ${e.comment}`;
-    return out;
-  }).join("\n\n");
-
-  const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  await browser.downloads.download({
-    url,
-    filename: `${session.name.replace(/\s+/g, "_")}_sources.txt`,
-    saveAs: true
-  });
-  return { ok: true };
-}
-
-async function exportMarkdown() {
-  const data = await getData();
-  const session = data.sessions[data.activeSession];
-  const date = new Date().toLocaleDateString("ru");
-
-  let md = `# ${session.name}\n\n_Экспорт: ${date}_\n\n---\n\n`;
-
-  session.entries.forEach((e, i) => {
-    if (e.title) md += `## ${e.title}\n\n`;
-    md += `> ${e.text.replace(/\n/g, "\n> ")}\n\n`;
-    const sourceLabel = e.pageTitle || e.url;
-    md += `**Источник:** [${sourceLabel}](${e.url})\n\n`;
-    if (e.comment) md += `**Комментарий:** ${e.comment}\n\n`;
-    md += `---\n\n`;
-  });
-
-  const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  await browser.downloads.download({
-    url,
-    filename: `${session.name.replace(/\s+/g, "_")}_sources.md`,
-    saveAs: true
-  });
-  return { ok: true };
-}
-
 // ─── Контекстное меню ─────────────────────────────────────────────────────────
-
-browser.contextMenus.create({
-  id: "save-quote",
-  title: t("Сохранить цитату в Research Collector", "Save quote to Research Collector"),
-  contexts: ["selection"]
-});
 
 const menuPrefix = "save-in:";
 const menuNames = new Map();
@@ -293,13 +229,27 @@ function syncWorkMenus(sessions = {}) {
   }
 }
 
-browser.storage.local.get("sessions").then(data => syncWorkMenus(data.sessions));
-browser.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && changes.sessions) syncWorkMenus(changes.sessions.newValue);
-});
+// MV3 keeps menu items across worker restarts, but the menuNames cache is new.
+function createMenus() {
+  browser.contextMenus.create({
+    id: "save-quote",
+    title: t("Сохранить цитату в Research Collector", "Save quote to Research Collector"),
+    contexts: ["selection"]
+  });
+  browser.contextMenus.create({
+    id: "annotate", title: t("Сохранить с комментарием…", "Save with a comment…"), contexts: ["selection"]
+  });
+  return browser.storage.local.get("sessions").then(data => syncWorkMenus(data.sessions));
+}
 
-browser.contextMenus.create({
-  id: "annotate", title: t("Сохранить с комментарием…", "Save with a comment…"), contexts: ["selection"]
+const menusReady = browser.runtime.getManifest?.().manifest_version === 3
+  ? new Promise(resolve => browser.contextMenus.removeAll(resolve)).then(createMenus)
+  : createMenus();
+
+browser.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes.sessions) {
+    menusReady.then(() => syncWorkMenus(changes.sessions.newValue));
+  }
 });
 
 const drafts = new Map();
@@ -315,10 +265,11 @@ async function openDraft(draft) {
 
 let badgeTimer;
 function badge(text) {
-  if (!browser.browserAction) return;
-  browser.browserAction.setBadgeText({ text });
+  const action = browser.action || browser.browserAction;
+  if (!action) return;
+  action.setBadgeText({ text });
   clearTimeout(badgeTimer);
-  badgeTimer = setTimeout(() => browser.browserAction.setBadgeText({ text: "" }), 3000);
+  badgeTimer = setTimeout(() => action.setBadgeText({ text: "" }), 3000);
 }
 
 browser.contextMenus.onClicked.addListener(async (info, tab) => {
@@ -362,9 +313,6 @@ browser.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       case "RESTORE_BACKUP": return restoreBackup(msg.input);
       case "GET_TRASH": return getData().then(data => data.trash || []);
       case "CHANGE_TRASH": return changeTrash(msg.id, msg.restore);
-      case "EXPORT_JSON":      return exportJson();
-      case "EXPORT_TXT":       return exportTxt();
-      case "EXPORT_MD":        return exportMarkdown();
       default: return { ok: false, error: "Unknown message type" };
     }
   };

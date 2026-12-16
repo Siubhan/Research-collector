@@ -490,9 +490,9 @@ document.getElementById("sort-select").addEventListener("change", e => {
 
 // ─── Export ───────────────────────────────────────────────────────────────────
 
-document.getElementById("btn-export-json").addEventListener("click", () => send({ type: "EXPORT_JSON" }));
-document.getElementById("btn-export-txt").addEventListener("click", () => send({ type: "EXPORT_TXT" }));
-document.getElementById("btn-export-md").addEventListener("click", () => send({ type: "EXPORT_MD" }));
+document.getElementById("btn-export-json").addEventListener("click", () => exportJson(state.sessions[state.activeSession]));
+document.getElementById("btn-export-txt").addEventListener("click", () => exportTxt(state.sessions[state.activeSession]));
+document.getElementById("btn-export-md").addEventListener("click", () => exportMarkdown(state.sessions[state.activeSession]));
 
 // ─── Live update from background ─────────────────────────────────────────────
 

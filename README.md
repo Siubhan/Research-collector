@@ -26,3 +26,17 @@ In the sidebar, press `/` to search and `Esc` to close an editor or leave select
 ## License
 
 Apache License 2.0
+
+## Opera desktop preview
+
+Run `bash scripts/package.sh --opera` from the repository root to build both
+packages, then `node --test tests/*.test.cjs`. The Opera test reads the resulting ZIP.
+The Opera package uses Manifest V3 and opens the library in a dedicated window.
+Firefox keeps its native sidebar. Each browser has separate local storage.
+
+For a local test, extract `web-ext-artifacts/research-collector-opera-3.0.0.zip`,
+open `opera://extensions`, enable developer mode and load the extracted folder.
+Check the selection menu on an ordinary HTTPS page, quick comments, duplicate
+detection, library window reuse, saving after a minute of inactivity, and all
+export formats. Import a test JSON backup to verify the transfer from Firefox.
+Use the original Opera ZIP for a store submission, without repacking the folder.
