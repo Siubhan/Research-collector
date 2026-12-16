@@ -17,8 +17,3 @@ jobs:
           name: research-collector
           path: web-ext-artifacts/research-collector-[0-9]*.zip
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        with:
-          name: research-collector-opera
-          path: web-ext-artifacts/research-collector-opera-*.zip
-          if-no-files-found: error
