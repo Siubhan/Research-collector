@@ -1,7 +1,19 @@
-# Privacy Policy
+# Research Collector privacy policy
 
-Research Collector does not collect, transmit, or share any user data.
+Research Collector has no analytics, accounts or remote database. It does not send
+your research to its developer or a third-party service. The extension stores
+projects, quotes, comments, tags, colors, favorites, page titles, URLs, timestamps,
+trash and preferences in Firefox local extension storage. A saved URL may include
+query parameters or a text fragment containing the quote.
 
-All data (quotes, sessions, comments) is stored exclusively in your browser using `browser.storage.local` and never leaves your device.
+The context menu receives the text you select. The toolbar form uses the active
+tab's title and URL when available. Quick-comment drafts stay in memory while
+the editor opens. The extension does not inject scripts into visited sites.
 
-The extension does not make any network requests.
+Opening a source navigates Firefox to its address. Copying places text on the
+system clipboard. Exports and backups write files to a location you choose.
+Protect these files like your original notes. Imports are processed locally.
+
+Deleted projects and quotes stay in the local trash until restored or permanently
+deleted. Removing the extension may erase local records. Files you previously
+exported are independent of the extension.

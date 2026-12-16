@@ -1,0 +1,105 @@
+const labels = {
+  "Данные": "Data",
+  "Настройки": "Settings",
+  "Выбрать работу": "Choose a project",
+  "Найти работу…": "Find a project…",
+  "Найти работу": "Find a project",
+  "Создать работу": "Create project",
+  "＋ Новая": "＋ New",
+  "Цитаты": "Quotes",
+  "Все работы": "All projects",
+  "Выбрать": "Select",
+  "Все": "All",
+  "Перенести…": "Move…",
+  "Поиск по цитатам…": "Search quotes…",
+  "Поиск по тексту, заметкам и источникам": "Search text, notes and sources",
+  "Только избранные": "Favorites only",
+  "Сортировка цитат": "Sort quotes",
+  "Новые": "Newest",
+  "Старые": "Oldest",
+  "Источник": "Source",
+  "Цвет": "Color",
+  "Сбросить фильтры": "Reset filters",
+  "Цитата": "Quote",
+  "Редактировать": "Edit",
+  "Копировать с источником": "Copy with source",
+  "Копировать ссылку по ГОСТ": "Copy GOST reference",
+  "Заголовок": "Title",
+  "(необязательно)": "(optional)",
+  "Например: Ключевой аргумент…": "For example, key argument…",
+  "Текст": "Text",
+  "Без цвета": "No color",
+  "Комментарий": "Comment",
+  "Добавьте заметку к цитате…": "Add a note…",
+  "Теги через запятую": "Comma-separated tags",
+  "Теория, глава 2": "Theory, chapter 2",
+  "Сохранить": "Save",
+  "Удалить": "Delete",
+  "Перенести в…": "Move to…",
+  "Новая работа": "New project",
+  "Название": "Name",
+  "Диплом — глава 2": "Thesis — chapter 2",
+  "Отмена": "Cancel",
+  "Объект можно будет восстановить из корзины в разделе «Данные».": "You can restore this item from the trash under Data.",
+  "Управление данными": "Manage data",
+  "Закрыть": "Close",
+  "Статистика работы": "Project statistics",
+  "Резервная копия": "Backup",
+  "Все работы и цитаты, кроме корзины. Храните файл в надёжном месте.": "Includes all projects and quotes except the trash. Keep this file safe.",
+  "Скачать JSON": "Download JSON",
+  "Импорт добавит работы из копии или экспорта JSON. Существующие работы сохранятся.": "Import adds projects from a backup or JSON export. Existing projects are preserved.",
+  "Импортировать JSON": "Import JSON",
+  "Корзина": "Trash",
+  "Если исходная работа удалена, цитата вернётся в активную работу.": "If the original project was deleted, the quote will return to the active project.",
+  "Отменить": "Undo",
+  "Выделите текст на странице и откройте контекстное меню. Выберите сохранение цитаты или сохранение с комментарием.": "Select text on a page and right-click to save a quote with or without a comment.",
+  "Нажмите название работы, чтобы переключиться. В разделе «Данные» доступны статистика, резервная копия и корзина.": "Click the project name to switch projects. Open Data for statistics, backups and trash.",
+  "Начать": "Get started",
+  "Сохранить в": "Save to",
+  "Вставьте цитату…": "Paste a quote…",
+  "Заголовок (необязательно)": "Title (optional)",
+  "Комментарий (необязательно)": "Comment (optional)",
+  "Сохранить цитату": "Save quote",
+  "Открыть боковую панель": "Open sidebar",
+  "Тема": "Theme",
+  "Системная": "System",
+  "Светлая": "Light",
+  "Тёмная": "Dark",
+  "Горячие клавиши": "Keyboard shortcuts",
+  "Поиск в боковой панели": "Search in the sidebar",
+  "Закрыть окно или завершить выделение": "Close dialog or end selection"
+};
+
+// Translate only the initial template, before rendering user content.
+if (!isRussian) {
+  document.documentElement.lang = "en";
+  for (const element of document.body.querySelectorAll("*")) {
+    for (const node of element.childNodes) {
+      if (node.nodeType !== Node.TEXT_NODE) continue;
+      const key = node.data.trim();
+      if (Object.hasOwn(labels, key)) node.data = node.data.replace(key, labels[key]);
+    }
+    for (const attr of ["placeholder", "title", "aria-label"]) {
+      const key = element.getAttribute(attr);
+      if (Object.hasOwn(labels, key)) element.setAttribute(attr, labels[key]);
+    }
+  }
+}
+
+const themePicker = document.getElementById("theme");
+function applyTheme(theme = "auto") {
+  document.documentElement.dataset.theme = theme;
+  if (themePicker) themePicker.value = theme;
+}
+if (themePicker) themePicker.onchange = () => browser.storage.local.set({ theme: themePicker.value });
+browser.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes.theme) applyTheme(changes.theme.newValue);
+});
+browser.storage.local.get(["theme", "welcomed"]).then(({ theme, welcomed }) => {
+  applyTheme(theme);
+  const welcome = document.getElementById("welcome");
+  if (welcome && !welcomed) {
+    welcome.showModal();
+    welcome.onclose = () => browser.storage.local.set({ welcomed: true });
+  }
+});

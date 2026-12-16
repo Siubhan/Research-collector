@@ -4,19 +4,19 @@
   <meta charset="UTF-8" />
   <title>Research Collector</title>
   <link rel="stylesheet" href="popup.css" />
+  <link rel="stylesheet" href="../theme.css" />
 </head>
 <body>
   <div class="app">
     <header class="header">
-      <img class="logo-img" src="../icons/icon-48.png" />
+      <img class="logo-img" alt="" src="../icons/icon-48.png" />
       <h1>Research Collector</h1>
     </header>
 
     <section class="session-info">
       <div class="session-row">
-        <span class="session-dot" id="session-dot"></span>
-        <span id="session-name" class="session-name">—</span>
-        <button id="btn-edit-session" class="icon-btn" title="Редактировать">✎</button>
+        <label for="destination">Сохранить в</label>
+        <select id="destination" class="session-name"></select>
       </div>
     </section>
 
@@ -24,6 +24,7 @@
       <textarea id="input-text" placeholder="Вставьте цитату…" rows="4"></textarea>
       <input id="input-title" type="text" placeholder="Заголовок (необязательно)" />
       <input id="input-comment" type="text" placeholder="Комментарий (необязательно)" />
+      <span id="status" role="status"></span>
       <button id="btn-save" class="btn-primary">Сохранить цитату</button>
     </section>
 
@@ -31,6 +32,8 @@
       <button id="btn-sidebar" class="btn-secondary">Открыть боковую панель</button>
     </section>
   </div>
+  <script src="../locale.js"></script>
+  <script src="../ui.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

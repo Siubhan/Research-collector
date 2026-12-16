@@ -1,0 +1,116 @@
+let selecting = false;
+let currentWork;
+let originalFields;
+let noticeTimer;
+const selected = new Set();
+
+function scopeEntries() {
+  const works = byId("global").checked ? Object.values(state.sessions) : [state.sessions[state.activeSession]];
+  return works.flatMap(work => work.entries.map(entry => ({
+    ...entry, workId: work.id, workName: work.name, workColor: work.color
+  })));
+}
+
+function editorSnapshot() {
+  return JSON.stringify(["modal-title", "modal-text", "modal-comment", "tags"]
+    .map(id => byId(id).value).concat(selectedEntryColor));
+}
+
+function dirty() {
+  return entryModal.classList.contains("editing") && originalFields !== editorSnapshot();
+}
+
+function canDiscard() {
+  return !dirty() || confirm(t("Закрыть без сохранения изменений?", "Discard unsaved changes?"));
+}
+
+window.addEventListener("beforeunload", event => {
+  if (dirty()) {
+    event.preventDefault();
+    event.returnValue = true;
+  }
+});
+
+function notify(message, undo) {
+  clearTimeout(noticeTimer);
+  byId("notice-text").textContent = message;
+  byId("notice").hidden = false;
+  byId("undo").hidden = !undo;
+  byId("undo").onclick = async () => {
+    byId("notice").hidden = true;
+    const result = await send(undo);
+    if (!result.ok) notify(t("Не удалось отменить", "Undo failed"));
+    await loadAll();
+  };
+  noticeTimer = setTimeout(() => byId("notice").hidden = true, 9000);
+}
+
+function offerRestore(id) {
+  notify(t("В корзине", "Moved to trash"), { type: "CHANGE_TRASH", id, restore: true });
+}
+
+async function removeEntry(id) {
+  const result = await send({ type: "DELETE_ENTRY", entryId: id });
+  if (result.ok) offerRestore(id);
+  else notify(t("Ошибка удаления", "Delete failed"));
+  return result.ok;
+}
+
+function setSelecting(enabled) {
+  selecting = enabled;
+  selected.clear();
+  byId("bulk").hidden = !enabled;
+  byId("select-mode").textContent = enabled ? t("Готово", "Done") : t("Выбрать", "Select");
+  byId("entries-list").classList.toggle("selecting", enabled);
+}
+
+function updateSelection(entries) {
+  if (!selecting) return;
+  const visible = new Set(entries.map(entry => entry.id));
+  for (const id of selected) if (!visible.has(id)) selected.delete(id);
+  byId("quantity").textContent = selected.size;
+  byId("bulk-move").disabled = byId("bulk-export").disabled = !selected.size;
+}
+
+byId("select-mode").onclick = () => {
+  setSelecting(!selecting);
+  renderEntries();
+};
+byId("select-all").onclick = () => {
+  const visible = getSortedFilteredEntries(search.value);
+  if (selected.size === visible.length) selected.clear();
+  else visible.forEach(entry => selected.add(entry.id));
+  renderEntries();
+};
+byId("global").onchange = () => {
+  selected.clear();
+  renderColorFilter();
+  renderEntries();
+};
+byId("bulk-move").onclick = () => showMove([...selected], byId("global").checked ? null : state.activeSession);
+byId("bulk-export").onclick = () => {
+  const works = Object.values(state.sessions).map(work => ({
+    ...work, entries: work.entries.filter(entry => selected.has(entry.id))
+  })).filter(work => work.entries.length);
+  downloadWorks(works);
+};
+
+byId("options").onclick = () => browser.runtime.openOptionsPage();
+
+document.addEventListener("keydown", event => {
+  if (document.querySelector("dialog[open]") || picker.open) return;
+  if (event.key === "Escape") {
+    if (!byId("modal-move").classList.contains("hidden")) byId("modal-move-close").click();
+    else if (!byId("modal-session").classList.contains("hidden")) byId("modal-session-close").click();
+    else if (!entryModal.classList.contains("hidden")) byId("modal-close").click();
+    else if (selecting) byId("select-mode").click();
+  }
+  if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && entryModal.classList.contains("editing")) {
+    event.preventDefault();
+    byId("modal-save").click();
+  }
+  if (event.key === "/" && !event.target.matches("input,textarea,select") && !document.querySelector(".modal:not(.hidden)")) {
+    event.preventDefault();
+    search.focus();
+  }
+});

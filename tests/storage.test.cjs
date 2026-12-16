@@ -1,0 +1,125 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+
+function start() {
+  let data = {};
+  let listener, onMenuClick, onChange;
+  const menus = new Map();
+  const browser = {
+    storage: { onChanged: { addListener(fn) { onChange = fn; } }, local: {
+      get: async () => structuredClone(data),
+      set: async changes => {
+        Object.assign(data, structuredClone(changes));
+        onChange({ sessions: { newValue: data.sessions } }, "local");
+      }
+    } },
+    contextMenus: {
+      create(item) { menus.set(item.id, item); },
+      update(id, fields) { Object.assign(menus.get(id), fields); },
+      remove(id) {
+        menus.delete(id);
+        for (const item of menus.values()) if (item.parentId === id) menus.delete(item.id);
+      },
+      onClicked: { addListener(fn) { onMenuClick = fn; } }
+    },
+    runtime: { onMessage: { addListener(fn) { listener = fn; } } }
+  };
+  const ctx = vm.createContext({ browser, URL });
+  for (const script of require("../manifest.json").background.scripts) {
+    vm.runInContext(fs.readFileSync(require.resolve("../" + script), "utf8"), ctx);
+  }
+  const send = (type, fields = {}) => new Promise(resolve => listener({ type, ...fields }, null, resolve));
+  send.menus = menus;
+  send.select = menuItemId => onMenuClick({ menuItemId, selectionText: "Selected" }, { url: "https://example.org" });
+  return send;
+}
+
+const entry = { text: "Quote", url: "https://example.org", tags: ["A"], favorite: true };
+const work = { name: "Study", entries: [entry] };
+
+test("single and multi-work imports preserve existing entries and assign fresh IDs", async () => {
+  const send = start();
+  await send("ADD_ENTRY", { entry });
+  await send("RESTORE_BACKUP", { input: work });
+  await send("RESTORE_BACKUP", { input: { format: "research-collector-v1", works: [work, work] } });
+  const works = Object.values((await send("GET_SESSIONS")).sessions);
+  assert.equal(new Set(works.map(w => w.name)).size, 4);
+  assert.equal(new Set(works.map(w => w.entries[0].id)).size, 4);
+  assert.ok(works.every(w => w.entries[0].favorite && w.entries[0].tags[0] === "A"));
+});
+
+test("bad URL rejects the whole batch", async () => {
+  const send = start();
+  const bad = { ...work, entries: [{ ...entry, url: "javascript:void(0)" }] };
+  const input = { format: "research-collector-v1", works: [work, bad] };
+  assert.equal((await send("RESTORE_BACKUP", { input })).ok, false);
+  assert.equal(Object.keys((await send("GET_SESSIONS")).sessions).length, 1);
+});
+
+test("trash restores a quote and purges a work", async () => {
+  const send = start();
+  await send("RESTORE_BACKUP", { input: work });
+  const { sessions, activeSession } = await send("GET_SESSIONS");
+  const id = sessions[activeSession].entries[0].id;
+  await send("DELETE_ENTRY", { entryId: id });
+  assert.equal((await send("GET_TRASH"))[0].entry.id, id);
+  await send("CHANGE_TRASH", { id, restore: true });
+  await send("DELETE_SESSION", { sessionId: activeSession });
+  assert.equal((await send("GET_TRASH"))[0].work.entries[0].id, id);
+  await send("CHANGE_TRASH", { id: activeSession, restore: false });
+  assert.equal((await send("GET_TRASH")).length, 0);
+  assert.equal((await send("GET_SESSIONS")).sessions[activeSession], undefined);
+});
+
+test("one-off saves from popup and selection menu keep the active work", async () => {
+  const send = start();
+  const { activeSession: target } = await send("GET_SESSIONS");
+  const { id } = await send("CREATE_SESSION", { name: "Current" });
+  await send("RENAME_SESSION", { sessionId: target, name: "Other" });
+  const item = "save-in:" + target;
+  assert.equal(send.menus.get(item).title, "Other");
+  await send("ADD_ENTRY", { sessionId: target, entry });
+  await send.select(item);
+  await send.select("save-quote");
+  const state = await send("GET_SESSIONS");
+  assert.equal(state.activeSession, id);
+  assert.equal(state.sessions[target].entries.length, 2);
+  assert.equal(state.sessions[id].entries.length, 1);
+  await send("DELETE_SESSION", { sessionId: target });
+  assert.equal(send.menus.has(item), false);
+  assert.equal((await send("ADD_ENTRY", { sessionId: target, entry })).ok, false);
+  assert.equal((await send("GET_SESSIONS")).sessions[id].entries.length, 1);
+});
+
+test("rapid saves serialize, warn on duplicates and allow explicit copies", async () => {
+  const send = start();
+  const results = await Promise.all(["a b", "a  b", "c"].map(text =>
+    send("ADD_ENTRY", { entry: { ...entry, text } })));
+  assert.equal(results[1].duplicate, true);
+  await send("ADD_ENTRY", { entry: { ...entry, text: "a b" }, allowDuplicate: true });
+  const state = await send("GET_SESSIONS");
+  assert.equal(state.sessions[state.activeSession].entries.length, 3);
+});
+
+test("bulk move is atomic, undo returns each quote to its own pinned or unpinned project", async () => {
+  const send = start();
+  await send("ADD_ENTRY", { entry });
+  const { activeSession: a } = await send("GET_SESSIONS");
+  await send("PIN_WORK", { sessionId: a });
+  const { id: b } = await send("CREATE_SESSION", { name: "B" });
+  await send("ADD_ENTRY", { entry });
+  const { id: target } = await send("CREATE_SESSION", { name: "C" });
+  const { sessions } = await send("GET_SESSIONS");
+  const moves = [a, b].map(key => ({ id: sessions[key].entries[0].id, target }));
+  const bad = await send("MOVE_ENTRIES", { moves: [...moves, { id: "missing", target }] });
+  assert.equal(bad.ok, false);
+  assert.equal((await send("GET_SESSIONS")).sessions[target].entries.length, 0);
+  const { undo } = await send("MOVE_ENTRIES", { moves });
+  assert.equal((await send("GET_SESSIONS")).sessions[target].entries.length, 2);
+  await send("MOVE_ENTRIES", { moves: undo });
+  const restored = await send("GET_SESSIONS");
+  assert.equal(restored.sessions[a].pinned, true);
+  for (const key of [a, b]) assert.equal(restored.sessions[key].entries[0].id, sessions[key].entries[0].id);
+});
