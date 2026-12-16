@@ -261,7 +261,7 @@ async function exportMarkdown() {
 
 browser.contextMenus.create({
   id: "save-quote",
-  title: t("📌 Сохранить цитату в Research Collector", "Save quote to Research Collector"),
+  title: t("Сохранить цитату в Research Collector", "Save quote to Research Collector"),
   contexts: ["selection"]
 });
 
