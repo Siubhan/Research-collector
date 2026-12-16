@@ -1,29 +1,28 @@
 # Research Collector
 
-Firefox extension for saving quotes and sources while writing research papers and essays.
+A Firefox desktop extension for collecting quotes and source links across research projects.
+The interface follows Firefox's language (Russian or English, with English as fallback).
 
-## Features
+## Start collecting
 
-- Save quotes via right-click context menu
-- Optional title and comment for each quote
-- Sessions (projects) with color coding
-- Sidebar with search and preview
-- Text Fragment links — clicking a source jumps to the exact quote on the page
-- Export to JSON and TXT
-- All data stored locally, no network requests
+1. Select text on a web page or a PDF with a text layer. Open the context menu and choose Research Collector.
+2. Save directly, add a comment or send a quote to a different project without switching. A check mark on the toolbar confirms a quick save. Repeated text in the same project prompts for confirmation.
+3. Open the sidebar, click the project name to search or pin a project, and use **All projects** to search across collections. Select multiple results to move them or export JSON.
+4. Open a quote to read it, copy the text and source, or edit notes and tags. Web references use the saved title, URL and capture date. Verify bibliographic details against the original.
+
+In the sidebar, press `/` to search and `Esc` to close an editor or leave selection mode. Save edits or a new quote with Ctrl+Enter (Command+Enter on macOS). The gear opens theme settings.
+
+## Data and recovery
+
+**Data** shows project totals, JSON backup, import and trash. Restore wanted items before making a backup. Trash is excluded and remains in local storage until purged. Import creates separate projects with new IDs and accepts a backup or single-project JSON. TXT and Markdown exports are also available. See [privacy](PRIVACY.md).
+
+## Development and release
+
+- In Firefox desktop 131+, open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on**, and select `manifest.json`. Use a separate profile to test updates.
+- Run `node --test tests/*.test.cjs` with Node.js 22. Run `bash scripts/package.sh` with Node.js, zip and unzip installed.
+- GitHub Actions runs tests and uploads the unsigned ZIP as an artifact. Signed distribution requires a separate Mozilla Add-ons submission. The data collection declaration is recognized on desktop Firefox 140 and later.
+- Release materials are in [store](store/). The ZIP excludes tests, store assets and development files.
 
 ## License
 
 Apache License 2.0
-
-## Data and recovery
-
-Use **Данные** in the sidebar to download a JSON backup of all current works.
-Restore any wanted items from the trash first. Import accepts this backup or a
-single exported work and creates separate works with new IDs. It does not load
-favicons from imported files. Deleted items remain in local storage until purged.
-
-The web reference template uses the saved page title, URL and date of capture.
-Verify publication details against the source before submitting a bibliography.
-
-Run storage tests from the project root with `node --test tests/storage.test.cjs`.

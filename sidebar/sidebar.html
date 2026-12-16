@@ -13,6 +13,7 @@
     <header class="header">
       <img class="logo-img" alt="" src="../icons/icon-48.png" />
       <h1>Research Collector</h1>
+      <button id="options" class="icon-btn" title="Настройки">⚙</button>
       <button class="chip-btn" id="tools-open">Данные</button>
     </header>
 
@@ -46,6 +47,16 @@
       </div>
 
       <!-- Поиск + сортировка -->
+      <div class="scope">
+        <label><input id="global" type="checkbox" /> Все работы</label>
+        <button id="select-mode" class="chip-btn">Выбрать</button>
+      </div>
+      <div id="bulk" hidden>
+        <button id="select-all" class="chip-btn">Все</button>
+        <button id="bulk-move" class="chip-btn">Перенести…</button>
+        <button id="bulk-export" class="chip-btn">JSON</button>
+        <span id="quantity"></span>
+      </div>
       <div class="search-row">
         <input id="search" type="search" placeholder="Поиск по цитатам…" aria-label="Поиск по тексту, заметкам и источникам" />
         <button id="favorites" class="chip-btn" aria-pressed="false" title="Только избранные" aria-label="Только избранные">☆</button>
@@ -65,7 +76,6 @@
       <div id="color-filter" class="color-filter"></div>
 
       <div id="entries-list" class="entries-list">
-        <p class="empty-state">Нет цитат.<br>Выделите текст и нажмите ПКМ → «Сохранить цитату».</p>
       </div>
     </section>
 
@@ -188,6 +198,8 @@
 
   <dialog id="tools" aria-label="Управление данными">
     <form method="dialog"><button class="icon-btn" aria-label="Закрыть">✕</button></form>
+    <h3>Статистика работы</h3>
+    <p id="stats"></p>
     <h3>Резервная копия</h3>
     <p>Все работы и цитаты, кроме корзины. Храните файл в надёжном месте.</p>
     <button class="btn-primary" id="backup">Скачать JSON</button>
@@ -199,7 +211,20 @@
     <p>Если исходная работа удалена, цитата вернётся в активную работу.</p>
     <div id="trash"></div>
   </dialog>
+  <div id="notice" role="status" hidden>
+    <span id="notice-text"></span>
+    <button id="undo" class="chip-btn">Отменить</button>
+  </div>
+  <dialog id="welcome">
+    <h3>Research Collector</h3>
+    <p>Выделите текст на странице и откройте контекстное меню. Выберите сохранение цитаты или сохранение с комментарием.</p>
+    <p>Нажмите название работы, чтобы переключиться. В разделе «Данные» доступны статистика, резервная копия и корзина.</p>
+    <form method="dialog"><button class="btn-primary">Начать</button></form>
+  </dialog>
+  <script src="../locale.js"></script>
+  <script src="../ui.js"></script>
   <script src="tools.js"></script>
+  <script src="actions.js"></script>
   <script src="sidebar.js"></script>
 </body>
 </html>

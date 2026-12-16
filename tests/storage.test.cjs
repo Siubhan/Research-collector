@@ -92,3 +92,34 @@ test("one-off saves from popup and selection menu keep the active work", async (
   assert.equal((await send("ADD_ENTRY", { sessionId: target, entry })).ok, false);
   assert.equal((await send("GET_SESSIONS")).sessions[id].entries.length, 1);
 });
+
+test("rapid saves serialize, warn on duplicates and allow explicit copies", async () => {
+  const send = start();
+  const results = await Promise.all(["a b", "a  b", "c"].map(text =>
+    send("ADD_ENTRY", { entry: { ...entry, text } })));
+  assert.equal(results[1].duplicate, true);
+  await send("ADD_ENTRY", { entry: { ...entry, text: "a b" }, allowDuplicate: true });
+  const state = await send("GET_SESSIONS");
+  assert.equal(state.sessions[state.activeSession].entries.length, 3);
+});
+
+test("bulk move is atomic, undo returns each quote to its own pinned or unpinned project", async () => {
+  const send = start();
+  await send("ADD_ENTRY", { entry });
+  const { activeSession: a } = await send("GET_SESSIONS");
+  await send("PIN_WORK", { sessionId: a });
+  const { id: b } = await send("CREATE_SESSION", { name: "B" });
+  await send("ADD_ENTRY", { entry });
+  const { id: target } = await send("CREATE_SESSION", { name: "C" });
+  const { sessions } = await send("GET_SESSIONS");
+  const moves = [a, b].map(key => ({ id: sessions[key].entries[0].id, target }));
+  const bad = await send("MOVE_ENTRIES", { moves: [...moves, { id: "missing", target }] });
+  assert.equal(bad.ok, false);
+  assert.equal((await send("GET_SESSIONS")).sessions[target].entries.length, 0);
+  const { undo } = await send("MOVE_ENTRIES", { moves });
+  assert.equal((await send("GET_SESSIONS")).sessions[target].entries.length, 2);
+  await send("MOVE_ENTRIES", { moves: undo });
+  const restored = await send("GET_SESSIONS");
+  assert.equal(restored.sessions[a].pinned, true);
+  for (const key of [a, b]) assert.equal(restored.sessions[key].entries[0].id, sessions[key].entries[0].id);
+});

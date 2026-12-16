@@ -15,7 +15,7 @@ function readBackup(input) {
   return sources.map(work => {
     check(string(work?.name).trim() && Array.isArray(work.entries));
     return {
-      id: generateId(), name: work.name, color: color(work.color) || "#7c6af7",
+      id: generateId(), pinned: work.pinned === true, name: work.name, color: color(work.color) || "#7c6af7",
       createdAt: Number.isFinite(work.createdAt) ? work.createdAt : Date.now(),
       entries: work.entries.map(entry => {
         check(typeof entry?.text === "string" && typeof entry.url === "string");

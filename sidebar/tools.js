@@ -21,9 +21,9 @@ function reference(entry) {
 async function copyText(text) {
   try {
     await navigator.clipboard.writeText(text);
-    byId("copy-status").textContent = "Скопировано";
+    byId("copy-status").textContent = t("Скопировано", "Copied");
   } catch {
-    byId("copy-status").textContent = "Скопируйте вручную\n" + text;
+    byId("copy-status").textContent = t("Скопируйте вручную\n", "Copy manually\n") + text;
   }
 }
 
@@ -31,31 +31,35 @@ function setupReading(entry) {
   byId("copy-status").textContent = "";
   byId("copy-quote").onclick = () => copyText([entry.text, entry.pageTitle, entry.url].filter(Boolean).join("\n"));
   byId("copy-ref").disabled = !entry.url;
-  byId("copy-ref").title = "Шаблон для веб-страницы. Дата обращения взята из даты сохранения.";
+  byId("copy-ref").title = t("Шаблон для веб-страницы. Дата обращения взята из даты сохранения.", "Web page template using the save date as the access date.");
   byId("copy-ref").onclick = () => copyText(reference(entry));
   byId("tags").value = (entry.tags || []).join(", ");
   byId("preview-tags").textContent = (entry.tags || []).map(tag => "#" + tag).join(" ");
   const star = byId("favorite");
-  star.textContent = entry.favorite ? "★ Убрать из избранного" : "☆ В избранное";
+  star.textContent = entry.favorite ? t("★ Убрать из избранного", "★ Remove from favorites") : t("☆ В избранное", "☆ Add to favorites");
   star.onclick = async () => {
     const favorite = !entry.favorite;
     const result = await send({ type: "UPDATE_ENTRY", entryId: entry.id, fields: { favorite } });
     if (!result.ok) return;
     entry.favorite = favorite;
-    if (currentEntryId === entry.id) star.textContent = favorite ? "★ Убрать из избранного" : "☆ В избранное";
+    if (currentEntryId === entry.id) star.textContent = favorite ? t("★ Убрать из избранного", "★ Remove from favorites") : t("☆ В избранное", "☆ Add to favorites");
     await loadAll();
   };
 }
 
 byId("backup").onclick = async () => {
   const { sessions } = await send({ type: "GET_SESSIONS" });
-  const backup = { format: "research-collector-v1", works: Object.values(sessions) };
+  downloadWorks(Object.values(sessions));
+};
+
+function downloadWorks(works) {
+  const backup = { format: "research-collector-v1", works };
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([JSON.stringify(backup)], { type: "application/json" }));
   link.download = "research-collector-" + new Date().toISOString().slice(0, 10) + ".json";
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 60000);
-};
+}
 
 byId("import").onclick = () => byId("backup-file").click();
 byId("backup-file").onchange = async event => {
@@ -66,32 +70,32 @@ byId("backup-file").onchange = async event => {
     const input = JSON.parse(await file.text());
     const result = await send({ type: "RESTORE_BACKUP", input });
     if (!result.ok) throw new Error("Import failed");
-    byId("data-status").textContent = "Добавлено работ — " + result.count;
+    byId("data-status").textContent = t("Добавлено работ — ", "Projects imported — ") + result.count;
     await loadAll();
     byId("reset-filters").click();
   } catch {
-    byId("data-status").textContent = "Не удалось импортировать. Проверьте формат JSON и свободное место.";
+    byId("data-status").textContent = t("Не удалось импортировать. Проверьте формат JSON и свободное место.", "Import failed. Check the JSON format and available storage.");
   }
 };
 
 async function renderTrash() {
   const items = await send({ type: "GET_TRASH" });
   const list = byId("trash");
-  list.textContent = items.length ? "" : "Корзина пуста";
+  list.textContent = items.length ? "" : t("Корзина пуста", "Trash is empty");
   for (const { work, entry } of items.reverse()) {
     const row = document.createElement("section");
     const title = document.createElement("div");
-    title.textContent = work ? "Работа «" + work.name + "» (" + work.entries.length + ")" :
-      "Цитата «" + (entry.title || entry.text).slice(0, 80) + "»";
+    title.textContent = work ? t("Работа «", "Project «") + work.name + "» (" + work.entries.length + ")" :
+      t("Цитата «", "Quote «") + (entry.title || entry.text).slice(0, 80) + "»";
     row.append(title);
     for (const restore of [true, false]) {
       const button = document.createElement("button");
       button.className = "chip-btn";
-      button.textContent = restore ? "Восстановить" : "Удалить навсегда";
+      button.textContent = restore ? t("Восстановить", "Restore") : t("Удалить навсегда", "Delete permanently");
       button.onclick = async () => {
-        if (!restore && !await confirmDelete("Удалить навсегда? " + title.textContent, true)) return;
+        if (!restore && !await confirmDelete(t("Удалить навсегда? ", "Delete permanently? ") + title.textContent, true)) return;
         const result = await send({ type: "CHANGE_TRASH", id: (work || entry).id, restore });
-        byId("data-status").textContent = result.ok ? (restore ? "Восстановлено" : "Удалено навсегда") : "Не удалось выполнить действие";
+        byId("data-status").textContent = result.ok ? (restore ? t("Восстановлено", "Restored") : t("Удалено навсегда", "Permanently deleted")) : t("Не удалось выполнить действие", "Action failed");
         await renderTrash();
         await loadAll();
       };
@@ -103,6 +107,13 @@ async function renderTrash() {
 
 byId("tools-open").onclick = () => {
   byId("data-status").textContent = "";
+  const entries = state.sessions[state.activeSession].entries;
+  const sources = new Set(entries.map(e => e.url?.split("#:~:text=")[0]).filter(Boolean));
+  byId("stats").textContent = [
+    t("Цитаты", "Quotes") + " · " + entries.length,
+    t("Источники", "Sources") + " · " + sources.size,
+    t("Комментарии", "Comments") + " · " + entries.filter(e => e.comment?.trim()).length
+  ].join("   /   ");
   byId("tools").showModal();
   renderTrash();
 };

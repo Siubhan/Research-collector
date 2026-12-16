@@ -1,24 +1,32 @@
 {
   "manifest_version": 2,
   "name": "Research Collector",
-  "version": "2.1.1",
-  "description": "Save quotes and sources from web pages for your research papers and essays.",
-  "permissions": ["storage", "contextMenus", "tabs", "downloads", "notifications"],
+  "version": "3.0.0",
+  "description": "__MSG_description__",
+  "permissions": [
+    "storage",
+    "contextMenus",
+    "activeTab",
+    "downloads"
+  ],
   "browser_specific_settings": {
     "gecko": {
       "id": "{5bee1199-cffa-4b44-894a-cb3179372db5}",
-      "strict_min_version": "131.0"
+      "strict_min_version": "131.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
     }
   },
   "background": {
-    "scripts": ["background/backup.js", "background/background.js"]
+    "scripts": [
+      "locale.js",
+      "background/backup.js",
+      "background/background.js"
+    ]
   },
-  "content_scripts": [
-    {
-      "matches": ["<all_urls>"],
-      "js": ["content/content.js"]
-    }
-  ],
   "browser_action": {
     "default_popup": "popup/popup.html",
     "default_icon": {
@@ -36,5 +44,10 @@
   "icons": {
     "48": "icons/icon-48.png",
     "96": "icons/icon-96.png"
-  }
+  },
+  "options_ui": {
+    "page": "options/index.html",
+    "open_in_tab": true
+  },
+  "default_locale": "en"
 }

@@ -1,6 +1,6 @@
 // ─── Storage helpers ──────────────────────────────────────────────────────────
 
-const DEFAULT_SESSION_NAME = "Новая работа";
+const DEFAULT_SESSION_NAME = t("Новая работа", "New project");
 
 async function getData() {
   const result = await browser.storage.local.get(["sessions", "activeSession", "trash"]);
@@ -58,13 +58,21 @@ function encodeTextFragment(str) {
     .replace(/[!'()*]/g, c => "%" + c.charCodeAt(0).toString(16).toUpperCase());
 }
 
-function getFaviconUrl(rawUrl) {
-  try {
-    const url = new URL(rawUrl);
-    return `${url.protocol}//${url.hostname}/favicon.ico`;
-  } catch {
-    return "";
-  }
+// Storage writes replace the sessions object. Serialize read-modify-write cycles.
+let pending = Promise.resolve();
+function enqueue(task) {
+  const result = pending.then(task);
+  pending = result.catch(() => {});
+  return result;
+}
+
+async function pinWork(id) {
+  const data = await getData();
+  const work = data.sessions[id];
+  if (!work) return { ok: false };
+  work.pinned = !work.pinned;
+  await setData(data);
+  return { ok: true };
 }
 
 // ─── Session operations ───────────────────────────────────────────────────────
@@ -116,10 +124,14 @@ async function deleteSession(sessionId) {
 
 // ─── Entry operations ─────────────────────────────────────────────────────────
 
-async function addEntry(entry, sessionId) {
+async function addEntry(entry, sessionId, allowDuplicate = false) {
   const data = await getData();
   const session = data.sessions[sessionId ?? data.activeSession];
   if (!session?.entries) return { ok: false, error: "Session not found" };
+  const normalize = value => value.trim().replace(/\s+/g, " ");
+  if (!allowDuplicate && session.entries.some(e => normalize(e.text) === normalize(entry.text))) {
+    return { ok: false, duplicate: true, sessionId: session.id };
+  }
   session.entries.push({ id: generateId(), ...entry, savedAt: Date.now() });
   await setData(data);
   return { ok: true };
@@ -170,24 +182,22 @@ async function changeTrash(id, restore) {
   return { ok: true };
 }
 
-async function moveEntry(entryId, targetSessionId) {
+async function moveEntries(moves) {
   const data = await getData();
-  let entry = null;
-  for (const session of Object.values(data.sessions)) {
-    const idx = session.entries.findIndex(e => e.id === entryId);
-    if (idx !== -1) {
-      entry = session.entries.splice(idx, 1)[0];
-      break;
-    }
+  const undo = [];
+  for (const { id, target, from } of moves) {
+    const source = Object.values(data.sessions).find(s => s.entries.some(e => e.id === id));
+    const destination = data.sessions[target];
+    if (!source || !destination || (from && source.id !== from)) return { ok: false };
+    if (source === destination) continue;
+    const index = source.entries.findIndex(e => e.id === id);
+    destination.entries.push(...source.entries.splice(index, 1));
+    undo.unshift({ id, target: source.id, from: target });
   }
-  if (!entry) return { ok: false, error: "Entry not found" };
-  if (!data.sessions[targetSessionId]) return { ok: false, error: "Target session not found" };
-  data.sessions[targetSessionId].entries.push(entry);
+  if (!undo.length) return { ok: false };
   await setData(data);
-  return { ok: true };
+  return { ok: true, undo };
 }
-
-// ─── Export ───────────────────────────────────────────────────────────────────
 
 async function exportJson() {
   const data = await getData();
@@ -251,7 +261,7 @@ async function exportMarkdown() {
 
 browser.contextMenus.create({
   id: "save-quote",
-  title: "📌 Сохранить цитату в Research Collector",
+  title: t("📌 Сохранить цитату в Research Collector", "Save quote to Research Collector"),
   contexts: ["selection"]
 });
 
@@ -266,7 +276,7 @@ function syncWorkMenus(sessions = {}) {
     return;
   }
   if (!menuNames.size) {
-    browser.contextMenus.create({ id: "save-in", title: "Сохранить цитату в…", contexts: ["selection"] });
+    browser.contextMenus.create({ id: "save-in", title: t("Сохранить цитату в…", "Save quote to…"), contexts: ["selection"] });
   }
   for (const id of menuNames.keys()) {
     if (!sessions[id]) {
@@ -288,33 +298,44 @@ browser.storage.onChanged.addListener((changes, area) => {
   if (area === "local" && changes.sessions) syncWorkMenus(changes.sessions.newValue);
 });
 
+browser.contextMenus.create({
+  id: "annotate", title: t("Сохранить с комментарием…", "Save with a comment…"), contexts: ["selection"]
+});
+
+const drafts = new Map();
+async function openDraft(draft) {
+  const key = generateId();
+  drafts.set(key, draft);
+  setTimeout(() => drafts.delete(key), 60000);
+  await browser.windows.create({
+    type: "popup", width: 380, height: 520,
+    url: browser.runtime.getURL("popup/popup.html") + "#" + key
+  });
+}
+
+let badgeTimer;
+function badge(text) {
+  if (!browser.browserAction) return;
+  browser.browserAction.setBadgeText({ text });
+  clearTimeout(badgeTimer);
+  badgeTimer = setTimeout(() => browser.browserAction.setBadgeText({ text: "" }), 3000);
+}
+
 browser.contextMenus.onClicked.addListener(async (info, tab) => {
   const id = String(info.menuItemId);
-  if (id !== "save-quote" && !id.startsWith(menuPrefix)) return;
-  const sessionId = id === "save-quote" ? undefined : id.slice(menuPrefix.length);
-
-  const text = info.selectionText.trim();
+  if (!["save-quote", "annotate"].includes(id) && !id.startsWith(menuPrefix)) return;
+  const sessionId = id.startsWith(menuPrefix) ? id.slice(menuPrefix.length) : undefined;
+  const text = info.selectionText?.trim();
   if (!text) return;
-
-  const sourceUrl = buildSourceUrl(text, tab.url);
-  const favicon = getFaviconUrl(tab.url);
-
-  const result = await addEntry({
-    text,
-    url: sourceUrl,
-    pageTitle: tab.title || "",
-    favicon,
-    title: "",
-    comment: "",
-    color: ""
-  }, sessionId);
-
-  try {
-    await browser.tabs.sendMessage(tab.id, {
-      type: "SHOW_TOAST",
-      text: result.ok ? "Цитата сохранена 📌" : "Работа недоступна. Цитата не сохранена"
-    });
-  } catch {}
+  const url = info.pageUrl || tab.url || "";
+  const entry = {
+    text, url: buildSourceUrl(text, url), pageTitle: tab.title || "",
+    title: "", comment: "", color: ""
+  };
+  if (id === "annotate") return openDraft({ entry });
+  const result = await enqueue(() => addEntry(entry, sessionId)).catch(() => ({ ok: false }));
+  if (result.ok) badge("✓");
+  else await openDraft({ entry, sessionId: result.sessionId, duplicate: result.duplicate, failed: !result.duplicate });
 });
 
 // ─── Message handler ──────────────────────────────────────────────────────────
@@ -322,15 +343,22 @@ browser.contextMenus.onClicked.addListener(async (info, tab) => {
 browser.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   const handle = async () => {
     switch (msg.type) {
+      case "GET_DRAFT": {
+        const draft = drafts.get(msg.key);
+        drafts.delete(msg.key);
+        return draft || null;
+      }
+      case "PIN_WORK": return pinWork(msg.sessionId);
+      case "MOVE_ENTRIES": return moveEntries(msg.moves);
       case "GET_SESSIONS":     return getSessions();
       case "CREATE_SESSION":   return createSession(msg.name, msg.color);
       case "RENAME_SESSION":   return renameSession(msg.sessionId, msg.name, msg.color);
       case "SWITCH_SESSION":   return switchSession(msg.sessionId);
       case "DELETE_SESSION":   return deleteSession(msg.sessionId);
-      case "ADD_ENTRY":        return addEntry(msg.entry, msg.sessionId);
+      case "ADD_ENTRY":        return addEntry(msg.entry, msg.sessionId, msg.allowDuplicate);
       case "UPDATE_ENTRY":     return updateEntry(msg.entryId, msg.fields);
       case "DELETE_ENTRY":     return deleteEntry(msg.entryId);
-      case "MOVE_ENTRY":       return moveEntry(msg.entryId, msg.targetSessionId);
+      case "MOVE_ENTRY":       return moveEntries([{ id: msg.entryId, target: msg.targetSessionId }]);
       case "RESTORE_BACKUP": return restoreBackup(msg.input);
       case "GET_TRASH": return getData().then(data => data.trash || []);
       case "CHANGE_TRASH": return changeTrash(msg.id, msg.restore);
@@ -340,6 +368,6 @@ browser.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       default: return { ok: false, error: "Unknown message type" };
     }
   };
-  handle().then(sendResponse, () => sendResponse({ ok: false }));
+  enqueue(handle).then(sendResponse, () => sendResponse({ ok: false }));
   return true;
 });
