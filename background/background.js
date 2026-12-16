@@ -3,7 +3,7 @@
 const DEFAULT_SESSION_NAME = "Новая работа";
 
 async function getData() {
-  const result = await browser.storage.local.get(["sessions", "activeSession"]);
+  const result = await browser.storage.local.get(["sessions", "activeSession", "trash"]);
   if (!result.sessions) {
     const id = generateId();
     const sessions = {
@@ -104,6 +104,8 @@ async function deleteSession(sessionId) {
   const data = await getData();
   const ids = Object.keys(data.sessions);
   if (ids.length <= 1) return { ok: false, error: "Cannot delete last session" };
+  if (!data.sessions[sessionId]) return { ok: false };
+  (data.trash ||= []).push({ work: data.sessions[sessionId] });
   delete data.sessions[sessionId];
   if (data.activeSession === sessionId) {
     data.activeSession = Object.keys(data.sessions)[0];
@@ -137,9 +139,32 @@ async function updateEntry(entryId, fields) {
 
 async function deleteEntry(entryId) {
   const data = await getData();
-  const sessionId = data.activeSession;
-  data.sessions[sessionId].entries = data.sessions[sessionId].entries
-    .filter(e => e.id !== entryId);
+  for (const work of Object.values(data.sessions)) {
+    const index = work.entries.findIndex(entry => entry.id === entryId);
+    if (index < 0) continue;
+    const [entry] = work.entries.splice(index, 1);
+    (data.trash ||= []).push({ entry, sessionId: work.id });
+    await setData(data);
+    return { ok: true };
+  }
+  return { ok: false };
+}
+
+async function changeTrash(id, restore) {
+  const data = await getData();
+  const index = data.trash?.findIndex(item => (item.work || item.entry).id === id);
+  if (!(index >= 0)) return { ok: false };
+  const [item] = data.trash.splice(index, 1);
+  if (restore) {
+    if (item.work) {
+      data.sessions[id] = item.work;
+      data.activeSession = id;
+    } else {
+      const target = data.sessions[item.sessionId] || data.sessions[data.activeSession];
+      target.entries.push(item.entry);
+      data.activeSession = target.id;
+    }
+  }
   await setData(data);
   return { ok: true };
 }
@@ -267,12 +292,15 @@ browser.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       case "UPDATE_ENTRY":     return updateEntry(msg.entryId, msg.fields);
       case "DELETE_ENTRY":     return deleteEntry(msg.entryId);
       case "MOVE_ENTRY":       return moveEntry(msg.entryId, msg.targetSessionId);
+      case "RESTORE_BACKUP": return restoreBackup(msg.input);
+      case "GET_TRASH": return getData().then(data => data.trash || []);
+      case "CHANGE_TRASH": return changeTrash(msg.id, msg.restore);
       case "EXPORT_JSON":      return exportJson();
       case "EXPORT_TXT":       return exportTxt();
       case "EXPORT_MD":        return exportMarkdown();
       default: return { ok: false, error: "Unknown message type" };
     }
   };
-  handle().then(sendResponse);
+  handle().then(sendResponse, () => sendResponse({ ok: false }));
   return true;
 });

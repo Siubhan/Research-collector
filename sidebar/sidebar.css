@@ -55,27 +55,26 @@ body {
 }
 .accent { color: var(--accent); }
 
-.sessions-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.sessions-list { max-height: 25vh; overflow-y: auto; }
 
 .session-chip {
-  display: flex; align-items: center; gap: 5px;
-  background: var(--surface); border: 1px solid var(--border);
-  border-radius: 20px; padding: 4px 10px;
-  font-size: 12px; cursor: pointer;
-  transition: border-color .15s;
-  max-width: 180px;
+  display: flex; align-items: center; gap: 6px;
+  padding: 3px 6px;
+  border-left: 2px solid transparent;
+  font-size: 13px; cursor: pointer;
 }
-.session-chip:hover { border-color: var(--accent); }
-.session-chip.active { border-color: var(--accent); background: #2e2b4a; }
+.session-chip:hover { background: var(--surface); }
+.session-chip.active { border-left-color: var(--accent); background: var(--surface2); }
 .session-chip .chip-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
-.session-chip .chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session-chip .chip-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .session-chip .chip-edit,
 .session-chip .chip-del {
   background: none; border: none; color: var(--muted);
-  cursor: pointer; padding: 0 2px; font-size: 12px;
+  cursor: pointer; width: 22px; height: 22px; flex-shrink: 0; font-size: 14px;
 }
 .session-chip .chip-edit:hover { color: var(--text); }
-.session-chip .chip-del:hover { color: var(--danger); }
+.session-chip .chip-del:disabled { opacity: .35; cursor: default; }
+.session-chip .chip-del:enabled:hover { color: var(--danger); }
 
 .chip-btn {
   background: var(--surface); border: 1px solid var(--border);
@@ -102,6 +101,7 @@ body {
 }
 
 #search {
+  min-width: 0;
   flex: 1;
   background: var(--surface); border: 1px solid var(--border);
   color: var(--text); border-radius: 6px;
@@ -149,6 +149,7 @@ body {
 
 /* ── Entry card ── */
 .entry-card {
+  flex-shrink: 0;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -173,6 +174,7 @@ body {
   opacity: 0; transition: opacity .15s, color .15s;
 }
 .entry-card:hover .entry-delete-btn { opacity: 1; }
+.entry-delete-btn:focus-visible { opacity: 1; }
 .entry-delete-btn:hover { color: var(--danger); }
 
 .entry-title {
@@ -248,6 +250,24 @@ body {
   display: flex; flex-direction: column; gap: 10px;
 }
 
+#modal-edit { margin-left: auto; margin-right: 10px; }
+#modal-entry .modal-body > * { flex-shrink: 0; }
+#modal-entry:not(.editing) .entry-editor,
+#modal-entry:not(.editing) #modal-save,
+#modal-entry.editing .entry-preview { display: none; }
+
+.entry-editor, .entry-preview {
+  display: flex; flex-direction: column; gap: 10px;
+}
+.entry-preview { line-height: 1.55; overflow-wrap: anywhere; white-space: pre-wrap; }
+.entry-preview > :empty { display: none; }
+#preview-title { font-size: 16px; }
+#preview-text { border-left: 3px solid; padding-left: 10px; }
+#preview-comment { border-top: 1px solid var(--border); padding-top: 10px; }
+#preview-comment::before {
+  content: "Комментарий"; display: block; color: var(--muted); font-size: 12px;
+}
+
 .field-label {
   font-size: 11px; font-weight: 600;
   text-transform: uppercase; letter-spacing: .06em;
@@ -256,7 +276,7 @@ body {
 }
 .field-optional {
   font-weight: 400; text-transform: none;
-  letter-spacing: 0; color: #555566;
+  letter-spacing: 0; color: var(--muted);
 }
 
 .modal-input {
@@ -358,3 +378,25 @@ body {
 }
 .color-swatch--none.selected,
 .color-swatch--none:hover { border-color: #fff; color: var(--text); }
+
+.chip-count { color: var(--muted); font-size: 12px; }
+#search-summary:not([hidden]) {
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 4px; margin-bottom: 8px; font-size: 12px;
+}
+#tools, #confirm-delete {
+  margin: auto; width: min(340px, 92vw); padding: 18px;
+  background: var(--bg); color: var(--text); border: 1px solid var(--border);
+  border-radius: 12px; overflow-wrap: anywhere;
+}
+#tools::backdrop, #confirm-delete::backdrop { background: rgba(0,0,0,.65); }
+#confirm-delete p { margin: 12px 0 16px; line-height: 1.5; }
+#confirm-delete form > div { display: flex; gap: 8px; justify-content: flex-end; }
+#tools-open { margin-left: auto; }
+#tools { max-height: 90vh; overflow-y: auto; }
+#tools form { float: right; }
+#tools p { margin: 10px 0; line-height: 1.5; }
+#trash section { padding: 10px 0; border-top: 1px solid var(--border); }
+#trash button { margin: 5px 5px 0 0; }
+#preview-tags, #copy-status, #favorites[aria-pressed=true] { color: var(--accent); }
+.entry-preview button { white-space: normal; }

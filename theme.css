@@ -1,0 +1,12 @@
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #f6f5fc;
+    --surface: #fff;
+    --surface2: #eae7f8;
+    --border: #ccc8de;
+    --text: #252239;
+    --muted: #605d74;
+    --accent: #6241cd;
+    --danger: #ac243b;
+  }
+}

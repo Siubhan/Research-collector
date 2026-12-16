@@ -4,6 +4,17 @@ function send(msg) {
   return browser.runtime.sendMessage(msg);
 }
 
+function confirmDelete(question, permanent = false) {
+  document.querySelector("#confirm-delete p").hidden = permanent;
+  const dialog = document.getElementById("confirm-delete");
+  document.getElementById("delete-question").textContent = question;
+  dialog.returnValue = "cancel";
+  return new Promise(resolve => {
+    dialog.addEventListener("close", () => resolve(dialog.returnValue === "delete"), { once: true });
+    dialog.showModal();
+  });
+}
+
 function escapeHtml(str) {
   return String(str).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 }
@@ -28,6 +39,7 @@ let editingSessionId = null;
 let selectedSessionColor = "#7c6af7";
 let selectedEntryColor = "";
 let activeColorFilter = "";
+let favoritesOnly = false;
 let currentSort = "date-desc";
 
 // ─── Init ─────────────────────────────────────────────────────────────────────
@@ -45,21 +57,30 @@ async function loadAll() {
 function renderSessions() {
   const list = document.getElementById("sessions-list");
   list.innerHTML = "";
-  Object.values(state.sessions).forEach(s => {
+  const sessions = Object.values(state.sessions);
+  sessions.forEach(s => {
     const chip = document.createElement("div");
     chip.className = "session-chip" + (s.id === state.activeSession ? " active" : "");
     chip.innerHTML = `
       <span class="chip-dot" style="background:${s.color || "#7c6af7"}"></span>
       <span class="chip-name">${escapeHtml(s.name)}</span>
+      <span class="chip-count" title="Количество цитат">${s.entries.length}</span>
       <button class="chip-edit" title="Редактировать">✎</button>
       <button class="chip-del" title="Удалить">×</button>
     `;
+    chip.querySelector(".chip-name").title = s.name;
     chip.querySelector(".chip-edit").addEventListener("click", e => {
       e.stopPropagation();
       openSessionModal(s);
     });
-    chip.querySelector(".chip-del").addEventListener("click", async e => {
+    const deleteButton = chip.querySelector(".chip-del");
+    if (sessions.length === 1) {
+      deleteButton.disabled = true;
+      deleteButton.title = "Последнюю работу удалить нельзя";
+    }
+    deleteButton.addEventListener("click", async e => {
       e.stopPropagation();
+      if (!await confirmDelete(`Удалить работу «${s.name}»? Цитат в работе — ${s.entries.length}.`)) return;
       const res = await send({ type: "DELETE_SESSION", sessionId: s.id });
       if (res.ok) {
         if (res.activeSession) state.activeSession = res.activeSession;
@@ -91,13 +112,14 @@ function renderColorFilter() {
 
   // Собираем только те цвета, которые реально используются
   const usedColors = [...new Set(session.entries.map(e => e.color).filter(Boolean))];
-  if (usedColors.length === 0) return;
+  if (!usedColors.includes(activeColorFilter)) activeColorFilter = "";
 
   usedColors.forEach(color => {
     const btn = document.createElement("button");
     btn.className = "filter-dot" + (activeColorFilter === color ? " active" : "");
     btn.style.background = color;
-    btn.title = color;
+    btn.title = "Фильтр по цвету " + color;
+    btn.setAttribute("aria-pressed", String(activeColorFilter === color));
     btn.addEventListener("click", () => {
       activeColorFilter = activeColorFilter === color ? "" : color;
       renderColorFilter();
@@ -115,12 +137,15 @@ function getSortedFilteredEntries(query = "") {
 
   let entries = [...session.entries];
 
+  if (favoritesOnly) entries = entries.filter(e => e.favorite);
   // Фильтр по тексту
   const q = query.toLowerCase().trim();
   if (q) {
     entries = entries.filter(e =>
       e.text.toLowerCase().includes(q) ||
       (e.title || "").toLowerCase().includes(q) ||
+      (e.tags || []).some(tag => tag.toLowerCase().includes(q.replace(/^#/, ""))) ||
+      (e.url || "").toLowerCase().includes(q) ||
       (e.pageTitle || "").toLowerCase().includes(q) ||
       (e.comment || "").toLowerCase().includes(q)
     );
@@ -150,7 +175,8 @@ function getSortedFilteredEntries(query = "") {
   return entries;
 }
 
-function renderEntries(query = "") {
+function renderEntries() {
+  const query = search.value;
   const session = state.sessions[state.activeSession];
   const nameEl = document.getElementById("session-name");
   nameEl.textContent = session ? session.name : "—";
@@ -159,8 +185,15 @@ function renderEntries(query = "") {
   const list = document.getElementById("entries-list");
   const entries = getSortedFilteredEntries(query);
 
+  const filtered = Boolean(query.trim() || activeColorFilter || favoritesOnly);
+  document.getElementById("search-summary").hidden = !filtered;
+  document.getElementById("result-count").textContent =
+    `Найдено ${entries.length} из ${session?.entries.length || 0}`;
+
   if (!entries.length) {
-    list.innerHTML = `<p class="empty-state">Нет цитат.<br>Выделите текст и нажмите ПКМ → «Сохранить цитату».</p>`;
+    list.innerHTML = filtered
+      ? '<p class="empty-state">Совпадений нет. Измените запрос или сбросьте фильтры.</p>'
+      : '<p class="empty-state">Здесь появятся ваши цитаты.<br>Выделите текст на странице, нажмите правую кнопку мыши и выберите «Сохранить цитату в Research Collector».</p>';
     return;
   }
 
@@ -174,7 +207,7 @@ function renderEntries(query = "") {
       <div class="entry-accent-bar" style="background:${accentColor}"></div>
       <button class="entry-delete-btn" title="Удалить">×</button>
       ${entry.title ? `<div class="entry-title">${escapeHtml(entry.title)}</div>` : ""}
-      <div class="entry-text">${escapeHtml(entry.text)}</div>
+      <div class="entry-text">${entry.favorite ? "★ " : ""}${escapeHtml(entry.text)}</div>
       <div class="entry-meta">
         ${entry.favicon ? `<img class="entry-favicon" src="${escapeHtml(entry.favicon)}" />` : ""}
         <span class="entry-source">${escapeHtml(sourceLabel)}</span>
@@ -185,6 +218,7 @@ function renderEntries(query = "") {
     if (favicon) favicon.addEventListener("error", () => { favicon.style.display = "none"; });
     card.querySelector(".entry-delete-btn").addEventListener("click", async e => {
       e.stopPropagation();
+      if (!await confirmDelete("Удалить цитату вместе с комментарием?")) return;
       await send({ type: "DELETE_ENTRY", entryId: entry.id });
       await loadAll();
     });
@@ -195,7 +229,28 @@ function renderEntries(query = "") {
 
 // ─── Entry modal ──────────────────────────────────────────────────────────────
 
+const entryModal = document.getElementById("modal-entry");
+const editButton = document.getElementById("modal-edit");
+
+function setEntryEditing(editing) {
+  entryModal.classList.toggle("editing", editing);
+  editButton.textContent = editing ? "Отмена" : "Редактировать";
+  entryModal.querySelector(".modal-body").scrollTop = 0;
+  if (editing) document.getElementById("modal-title").focus();
+}
+
 function openEntryModal(entry) {
+  document.getElementById("preview-title").textContent = entry.title || "";
+  const quote = document.getElementById("preview-text");
+  quote.textContent = entry.text;
+  quote.style.borderLeftColor = entry.color || currentSessionColor;
+  document.getElementById("preview-comment").textContent = entry.comment || "";
+  editButton.onclick = () => {
+    if (entryModal.classList.contains("editing")) openEntryModal(entry);
+    else setEntryEditing(true);
+  };
+
+  setupReading(entry);
   currentEntryId = entry.id;
   selectedEntryColor = entry.color || "";
 
@@ -203,13 +258,15 @@ function openEntryModal(entry) {
   document.getElementById("modal-text").value = entry.text;
   const urlEl = document.getElementById("modal-url");
   urlEl.textContent = entry.url || "";
-  urlEl.href = entry.url || "#";
+  urlEl.removeAttribute("href");
+  if (/^(https?|file):/i.test(entry.url)) urlEl.href = entry.url;
   document.getElementById("modal-comment").value = entry.comment || "";
   document.getElementById("modal-date").textContent =
     entry.savedAt ? new Date(entry.savedAt).toLocaleString("ru") : "";
 
   updateEntrySwatches();
-  document.getElementById("modal-entry").classList.remove("hidden");
+  entryModal.classList.remove("hidden");
+  setEntryEditing(false);
 }
 
 function updateEntrySwatches() {
@@ -237,6 +294,7 @@ document.getElementById("modal-save").addEventListener("click", async () => {
       title:   document.getElementById("modal-title").value.trim(),
       text:    document.getElementById("modal-text").value.trim(),
       comment: document.getElementById("modal-comment").value.trim(),
+      tags: [...new Set(document.getElementById("tags").value.split(",").map(tag => tag.trim()).filter(Boolean))],
       color:   selectedEntryColor
     }
   });
@@ -245,6 +303,7 @@ document.getElementById("modal-save").addEventListener("click", async () => {
 });
 
 document.getElementById("modal-delete").addEventListener("click", async () => {
+  if (!await confirmDelete("Удалить цитату вместе с комментарием?")) return;
   await send({ type: "DELETE_ENTRY", entryId: currentEntryId });
   document.getElementById("modal-entry").classList.add("hidden");
   await loadAll();
@@ -329,16 +388,20 @@ document.getElementById("btn-new-session").addEventListener("click", () => openS
 
 // ─── Search + sort ────────────────────────────────────────────────────────────
 
-let searchQuery = "";
-
-document.getElementById("search").addEventListener("input", e => {
-  searchQuery = e.target.value;
-  renderEntries(searchQuery);
+const search = document.getElementById("search");
+search.addEventListener("input", renderEntries);
+document.getElementById("reset-filters").addEventListener("click", () => {
+  search.value = "";
+  setFavorites(false);
+  activeColorFilter = "";
+  renderColorFilter();
+  renderEntries();
+  search.focus();
 });
 
 document.getElementById("sort-select").addEventListener("change", e => {
   currentSort = e.target.value;
-  renderEntries(searchQuery);
+  renderEntries();
 });
 
 // ─── Export ───────────────────────────────────────────────────────────────────
