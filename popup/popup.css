@@ -70,3 +70,12 @@ textarea:focus, input:focus { outline: 2px solid var(--accent); border-color: tr
   border: 1px solid var(--border); border-radius: 6px; padding: 6px;
 }
 .actions a { text-decoration: none; text-align: center; }
+.header { border: 0; padding-bottom: 0; }
+.session-info { border: 0; color: var(--muted); font-size: 13px; padding-bottom: 0; }
+#destination { color: var(--text); padding-block: 8px; }
+#input-text { font-size: 15px; line-height: 1.5; min-height: 112px; }
+#status:empty { display: none; }
+#status { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.actions { flex-direction: row; }
+.actions > * { flex: 1; font-size: 12px; padding: 7px; }
+.actions a { display: grid; place-items: center; }

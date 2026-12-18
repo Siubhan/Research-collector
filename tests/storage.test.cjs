@@ -10,6 +10,7 @@ function start() {
   const browser = {
     storage: { onChanged: { addListener(fn) { onChange = fn; } }, local: {
       get: async () => structuredClone(data),
+      remove: async keys => { for (const key of keys) delete data[key]; },
       set: async changes => {
         Object.assign(data, structuredClone(changes));
         onChange({ sessions: { newValue: data.sessions } }, "local");
@@ -156,4 +157,44 @@ test("source edits are shared within the project and survive backup", async () =
   const works = Object.values((await send("GET_SESSIONS")).sessions);
   assert.equal(works.length, 2);
   assert.ok(works.every(w => w.entries.length === 3 && w.entries.every(e => e.bibliography.author === "A")));
+});
+
+test("archive keeps an active project and removes archived destinations", async () => {
+  const send = start();
+  const first = (await send("GET_SESSIONS")).activeSession;
+  await send("CREATE_SESSION", { name: "Second" });
+  const sessionId = (await send("GET_SESSIONS")).activeSession;
+  assert.ok((await send("ARCHIVE_WORK", { sessionId })).ok);
+  assert.equal((await send("GET_SESSIONS")).activeSession, first);
+  assert.equal(send.menus.has("save-in"), false);
+  for (const type of ["ADD_ENTRY", "SWITCH_SESSION"]) assert.equal((await send(type, { sessionId, entry })).ok, false);
+  for (const type of ["ARCHIVE_WORK", "DELETE_SESSION"]) assert.equal((await send(type, { sessionId: first })).ok, false);
+  assert.ok((await send("ARCHIVE_WORK", { sessionId })).ok);
+  assert.ok(send.menus.has("save-in"));
+});
+
+test("manual order, pins, bounded history and remapped links survive backup", async () => {
+  const send = start();
+  const sessionId = (await send("GET_SESSIONS")).activeSession;
+  for (const text of ["A","B","C"]) await send("ADD_ENTRY", { entry: { text, url: "" } });
+  const read = async () => (await send("GET_SESSIONS")).sessions[sessionId];
+  const [a,b,c] = (await read()).entries;
+  const change = fields => send("UPDATE_ENTRY", { entryId: a.id, fields });
+  await change({ links: [b.id], pinned: true });
+  assert.equal((await read()).entries[0].history, undefined);
+  const move = id => send("REORDER_ENTRY", { sessionId, id, target: b.id, after: false });
+  assert.equal((await move(a.id)).ok, false);
+  assert.ok((await move(c.id)).ok);
+  for (let i=0; i<12; i++) await change({ text: String(i), formatted: true });
+  await change({ used: true });
+  await send("RESTORE_BACKUP", { input: await read() });
+  const { sessions, activeSession } = await send("GET_SESSIONS");
+  const [copy, second, third] = sessions[activeSession].entries;
+  assert.equal(second.text, "C");
+  assert.equal(third.text, "B");
+  assert.notEqual(third.id, b.id);
+  assert.equal(copy.links[0], third.id);
+  assert.ok(copy.pinned && copy.formatted);
+  assert.equal(copy.history.length, 10);
+  assert.equal(copy.history[0].text, "10");
 });

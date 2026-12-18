@@ -6,3 +6,14 @@ select, kbd { background: var(--surface2); color: inherit; border: 1px solid var
 select { font: inherit; margin-left: 1rem; }
 main > label { display: block; margin: 1rem 0 .25rem; }
 main > select { margin: 0; width: 100%; }
+main { background: transparent; margin: 2vh auto; padding: 1.25rem; }
+main > img { float: left; width: 32px; margin-right: 12px; }
+h1 { font-size: 21px; }
+h2 { padding-top: 1rem; border-top: 1px solid var(--border); }
+select, #color-names input { background: var(--surface); font-size: 14px; padding: 9px; }
+#color-names { display: grid; grid-template-columns: repeat(auto-fit,minmax(145px,1fr)); gap: 10px 18px; }
+#color-names label { display: flex; align-items: center; gap: 9px; }
+#color-names label::before { content: ""; background: var(--dot); width: 12px; height: 12px; flex: none; border-radius: 50%; }
+#color-names input { min-width: 0; flex: 1; color: inherit; border: 1px solid var(--border); border-radius: 6px; }
+kbd { font-size: 12px; }
+p, label { font-size: 14px; }

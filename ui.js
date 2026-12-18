@@ -1,4 +1,10 @@
 const labels = {
+  "Вручную": "Manual", "Фильтры": "Filters", "Все записи": "All entries",
+  "Использование": "Usage", "Использованные": "Used", "Неиспользованные": "Unused",
+  "Ширина списка": "List width", "Режим чтения": "Reading mode", "Закрепить": "Pin",
+  "Жирный": "Bold", "Курсив": "Italic", "Список": "List",
+  "История изменений": "Version history", "Связанные записи": "Linked entries",
+  "Цветовые метки": "Color labels", "Предыдущая или следующая запись": "Previous or next entry",
   "Экспорт": "Export",
   "Данные": "Data",
   "Настройки": "Settings",
@@ -140,4 +146,54 @@ browser.storage.local.get([...Object.keys(appearance), "welcomed"]).then(setting
     welcome.showModal();
     welcome.onclose = () => browser.storage.local.set({ welcomed: true });
   }
+});
+
+const palette = [
+  "#f76a6a", "#f7a06a", "#f7c46a", "#a0f76a", "#6af7a0", "#39bca9",
+  "#a2a4ad", "#6ac8f7", "#5486ed", "#7c6af7", "#b58af6", "#f76ac8", "#c68385"
+];
+if (document.getElementById("entry-color-picker")) {
+  for (const picker of document.querySelectorAll(".color-picker")) {
+    for (const color of palette) {
+      const button = document.createElement("button");
+      button.className = "color-swatch";
+      button.dataset.color = color;
+      button.style.backgroundColor = color;
+      button.title = color;
+      picker.append(button);
+    }
+  }
+}
+let colorNames = {};
+function applyColors(names = {}) {
+  colorNames = names;
+  const panel = document.getElementById("color-names");
+  if (panel && !panel.childElementCount) {
+    for (const color of palette) {
+      const row = document.createElement("label");
+      row.style.setProperty("--dot", color);
+      const input = document.createElement("input");
+      input.maxLength = 36;
+      input.placeholder = color;
+      input.setAttribute("aria-label", t("Метка ", "Label ") + color);
+      input.value = names[color] || "";
+      input.onchange = () => {
+        colorNames[color] = input.value.trim();
+        browser.storage.local.set({ colorNames });
+      };
+      row.append(input);
+      panel.append(row);
+    }
+  }
+  if (!document.getElementById("entry-color-picker")) return;
+  for (const swatch of document.querySelectorAll(".color-picker [data-color]")) {
+    const color = swatch.dataset.color;
+    if (color) swatch.title = names[color] || color;
+    swatch.setAttribute("aria-label", swatch.title);
+  }
+  if (document.getElementById("color-filter") && typeof renderColorFilter === "function") renderColorFilter();
+}
+browser.storage.local.get("colorNames").then(settings => applyColors(settings.colorNames));
+browser.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes.colorNames) applyColors(changes.colorNames.newValue);
 });
