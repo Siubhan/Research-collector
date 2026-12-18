@@ -106,6 +106,23 @@ picker.addEventListener("keydown", event => {
   }
 });
 
+function workIcon(path) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  const shape = document.createElementNS(svg.namespaceURI, "path");
+  shape.setAttribute("d", path);
+  svg.append(shape);
+  return svg;
+}
+
+function workAction(className, label, path) {
+  const button = makeElement("button", className, "", label);
+  button.setAttribute("aria-label", label);
+  button.append(workIcon(path));
+  return button;
+}
+
 function renderSessions() {
   const active = state.sessions[state.activeSession];
   document.getElementById("work-dot").style.background = active.color || "#7c6af7";
@@ -117,17 +134,20 @@ function renderSessions() {
   sessions.forEach(s => {
     const chip = document.createElement("div");
     chip.className = "session-chip" + (s.id === state.activeSession ? " active" : "");
-    const pin = makeElement("button", "chip-pin", s.pinned ? "◆" : "◇",
-      s.pinned ? t("Открепить", "Unpin project") : t("Закрепить", "Pin project"));
+    const name = makeElement("button", "chip-name", s.name, s.name);
+    const pin = workAction("chip-pin", s.pinned ? t("Открепить", "Unpin project") : t("Закрепить", "Pin project"),
+      "M7 3h10l-2 2v5l4 4v1H5v-1l4-4V5ZM12 15v7");
     pin.setAttribute("aria-pressed", String(!!s.pinned));
-    chip.append(
-      colorDot(s.color),
-      makeElement("button", "chip-name", s.name, s.name),
-      makeElement("span", "chip-count", s.entries.length, t("Количество цитат", "Quote count")),
-      pin,
-      makeElement("button", "chip-edit", "✎", t("Редактировать", "Edit")),
-      makeElement("button", "chip-del", "×", t("Удалить", "Delete"))
-    );
+    const actions = makeElement("div", "chip-actions");
+    actions.append(pin,
+      workAction("chip-edit", t("Редактировать", "Edit"), "M4 16 17 3l4 4L8 20l-5 1ZM14 6l4 4"),
+      workAction("chip-del", t("Удалить", "Delete"), "M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"));
+    chip.append(colorDot(s.color), name);
+    if (s.id === state.activeSession) {
+      name.setAttribute("aria-current", "true");
+      chip.append(workIcon("M4 12l5 5L20 6"));
+    }
+    chip.append(makeElement("span", "chip-count", s.entries.length, t("Количество цитат", "Quote count")), actions);
     pin.onclick = async event => {
       event.stopPropagation();
       await send({ type: "PIN_WORK", sessionId: s.id });

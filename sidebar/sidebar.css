@@ -36,39 +36,59 @@ body {
 
 #work-picker { flex: 1; min-width: 0; }
 #work-picker summary {
-  display: flex; align-items: center; gap: 8px; cursor: pointer;
-  background: var(--surface); padding: 8px; border: 1px solid var(--border); border-radius: 6px;
+  display: flex; align-items: center; gap: 6px; cursor: pointer;
+  font-size: 13px; font-weight: 500; padding: 0 3px;
 }
-#work-picker summary::after { content: "▾"; }
-#work-picker[open] summary::after { transform: rotate(180deg); }
-#session-name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#work-picker summary:hover { background: var(--surface); }
+#work-picker summary::after {
+  content: ""; width: 6px; height: 6px; margin: -3px 4px 0 2px;
+  border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+}
+#work-picker[open] summary::after { transform: rotate(225deg); margin-top: 3px; }
+#session-name, .chip-name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .work-menu {
-  position: absolute; inset: calc(100% - 6px) 14px auto; padding: 8px;
+  position: absolute; inset: 100% 12px auto; padding: 0 6px 6px;
   background: var(--surface); border: 1px solid var(--border);
-  border-radius: 8px; box-shadow: 0 8px 20px #0003;
+  border-radius: 12px; box-shadow: 0 12px 30px #0003;
 }
+.work-search {
+  display: flex; align-items: center; gap: 9px; color: var(--muted);
+  padding: 0 10px; border-bottom: 1px solid var(--border);
+}
+#work-search {
+  background: transparent; color: var(--text); font: inherit; font-size: 13px;
+  border: 0; flex: 1; min-width: 0; height: 40px; outline: none;
+}
+#work-search::placeholder { color: var(--muted); }
+.work-search:focus-within { color: var(--text); }
+.sessions-list { margin-top: 5px; max-height: min(52vh, 100vh - 180px); overflow-y: auto; scrollbar-width: thin; }
 .sessions-list.no-match::after { content: "Работы не найдены"; display: block; padding: 10px; }
 .session-chip[hidden] { display: none; }
-.sessions-list { margin-top: 6px; max-height: 45vh; overflow-y: auto; }
-
 .session-chip {
-  display: flex; align-items: center; gap: 6px;
-  padding: 3px 6px;
-  border-left: 2px solid transparent;
-  font-size: 13px; cursor: pointer;
+  display: flex; align-items: center; gap: 9px; min-height: 39px;
+  padding: 0 9px; border-radius: 7px; font-size: 13px; cursor: pointer;
 }
-.session-chip:hover { background: var(--bg); }
-.session-chip.active { border-left-color: var(--accent); background: var(--surface2); }
+.session-chip:is(:hover, :focus-within) { background: var(--surface2); }
 .chip-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
-.session-chip .chip-name { background: none; color: inherit; border: none; text-align: left; cursor: pointer; font: inherit; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.session-chip .chip-edit,
-.session-chip .chip-del {
-  background: none; border: none; color: var(--muted);
-  cursor: pointer; width: 22px; height: 22px; flex-shrink: 0; font-size: 14px;
+.session-chip button { background: none; color: inherit; border: 0; cursor: pointer; font: inherit; }
+.session-chip .chip-name { text-align: left; min-height: 34px; }
+.session-chip.active .chip-name { font-weight: 650; }
+.session-chip .chip-count { font-variant-numeric: tabular-nums; }
+.session-chip .chip-actions { display: flex; }
+.chip-actions button { display: grid; place-items: center; width: 26px; height: 30px; color: var(--muted); }
+.chip-actions svg { width: 15px; height: 15px; }
+.chip-actions button:hover { color: var(--text); }
+.chip-pin[aria-pressed=true] svg { fill: currentColor; }
+.chip-actions button:disabled { opacity: .35; cursor: default; }
+.chip-del:enabled:hover { color: var(--danger); }
+@media (hover: hover) and (pointer: fine) {
+  .session-chip:not(:hover):not(:focus-within) .chip-actions button:not([aria-pressed=true]) {
+    width: 0; opacity: 0; overflow: hidden;
+  }
+  .session-chip:not(:hover):not(:focus-within) .chip-count { order: 1; }
+  .session-chip:not(:hover):not(:focus-within) .chip-actions { margin-left: -9px; }
+  .session-chip:not(:hover):not(:focus-within) .chip-pin[aria-pressed=true] { width: 18px; }
 }
-.session-chip .chip-edit:hover { color: var(--text); }
-.session-chip .chip-del:disabled { opacity: .35; cursor: default; }
-.session-chip .chip-del:enabled:hover { color: var(--danger); }
 
 .chip-btn {
   background: var(--surface); border: 1px solid var(--border);
@@ -107,10 +127,10 @@ body:not(.library) .header h1 { display: none; }
 #trash-count:empty { display: none; }
 #library-open { font-size: 13px; font-weight: 600; }
 #work-picker summary, #btn-new-session, #note-new { height: 35px; border-radius: 8px; }
-#work-picker summary { font-size: 13px; padding-inline: 10px; }
+
 #btn-new-session { padding: 0; }
-#note-new { background: #6546d6; color: white; font-weight: 600; border: 0; }
-#note-new:hover { background: #5336be; }
+#note-new { background: var(--note-bg); color: var(--on-accent); font-weight: 600; border: 0; }
+#note-new:hover { background: var(--note-hover); }
 .search-row {
   display: flex; align-items: center; gap: 4px; padding: 0 4px 0 10px;
   background: var(--surface); border-radius: 8px; border: 1px solid var(--border);
@@ -367,7 +387,7 @@ body:not(.library) .header h1 { display: none; }
 
 /* ── Buttons ── */
 .btn-primary {
-  background: var(--accent); color: #fff;
+  background: var(--accent); color: var(--on-accent);
   border: none; border-radius: 6px;
   padding: 7px 14px; font-size: 13px;
   cursor: pointer; font-weight: 600;
@@ -437,7 +457,7 @@ body:not(.library) .header h1 { display: none; }
 #trash-open { white-space: nowrap; }
 #trash-count { color: var(--accent); font-weight: 600; }
 #trash { overflow-wrap: anywhere; }
-.chip-pin { background: none; border: 0; color: var(--accent); cursor: pointer; font-size: 16px; }
+
 .scope, #bulk:not([hidden]) { display: flex; align-items: center; gap: 3px; flex-wrap: wrap; font-size: 12px; }
 .scope input, .selecting input { accent-color: var(--accent); vertical-align: middle; }
 #bulk { margin-bottom: 8px; }
