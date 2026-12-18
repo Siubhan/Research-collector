@@ -13,6 +13,7 @@
     <header class="header">
       <img class="logo-img" alt="" src="../icons/icon-48.png" />
       <h1>Research Collector</h1>
+      <button class="chip-btn" id="library-open" title="Открыть в новой вкладке">Библиотека ↗</button>
       <button id="options" class="icon-btn" title="Настройки">⚙</button>
       <button class="chip-btn" id="tools-open">Данные</button>
       <button class="chip-btn" id="trash-open"><span>Корзина</span><span id="trash-count"></span></button>
@@ -89,6 +90,12 @@
 
   </div>
 
+  <aside id="reader-hint">
+    <img src="../icons/icon-96.png" width="72" alt="" />
+    <h2>Выберите запись</h2>
+    <p>Откройте запись слева или создайте заметку.</p>
+  </aside>
+
   <!-- ── Модальное окно: просмотр/редактирование цитаты ── -->
   <div id="modal-entry" class="modal hidden">
     <div class="modal-box">
@@ -155,7 +162,9 @@
         <a id="modal-url" class="modal-url" href="#" target="_blank"></a>
       </div>
       <div class="modal-footer">
-        <span id="modal-date" class="modal-date"></span>
+        <div class="entry-info"><span id="modal-date" class="modal-date"></span>
+          <span id="text-stats"></span>
+        </div>
         <div class="modal-actions">
           <button id="modal-save" class="btn-primary">Сохранить</button>
           <button id="btn-move" class="btn-secondary">Перенести…</button>

@@ -116,7 +116,7 @@ document.addEventListener("keydown", event => {
     event.preventDefault();
     byId("modal-save").click();
   }
-  if (event.key === "/" && !event.target.matches("input,textarea,select") && !document.querySelector(".modal:not(.hidden)")) {
+  if (event.key === "/" && !event.target.matches("input,textarea,select") && !document.querySelector(".modal:not(.hidden):not(#modal-entry)") && (entryModal.classList.contains("hidden") || (isSplit() && reading()))) {
     event.preventDefault();
     search.focus();
   }

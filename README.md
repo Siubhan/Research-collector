@@ -14,6 +14,8 @@ Use **+ Note** to write without a source in the active project. In the editor, e
 
 Edit **Source details** on a quote to set the author, publication title, publisher and year for the same URL in this project. Sort by source to group quotes. **Sources** lists the active project’s references using a GOST-style web template. Verify the dates and publication details. **Word** exports the project or selection by section with numbered citations and references. All processing is local.
 
+Open **Library ↗** from the sidebar or popup for a dedicated tab. At 840 pixels and wider, select an entry on the left to read on the right. Press Esc to close it. Settings control list density and entry text size in all open views. Counts cover only the main text, including spaces in the character count.
+
 In the sidebar, press `/` to search and `Esc` to close an editor or leave selection mode. Save edits or a new quote with Ctrl+Enter (Command+Enter on macOS). The gear opens theme settings.
 
 ## Data and recovery
@@ -38,7 +40,7 @@ packages, then `node --test tests/*.test.cjs`. The Opera test reads the resultin
 The Opera package uses Manifest V3 and opens the library in a dedicated window.
 Firefox keeps its native sidebar. Each browser has separate local storage.
 
-For a local test, extract `web-ext-artifacts/research-collector-opera-3.1.0.zip`,
+For a local test, extract `web-ext-artifacts/research-collector-opera-3.2.0.zip`,
 open `opera://extensions`, enable developer mode and load the extracted folder.
 Check the selection menu on an ordinary HTTPS page, quick comments, duplicate
 detection, library window reuse, saving after a minute of inactivity, and all

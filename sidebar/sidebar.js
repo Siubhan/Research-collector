@@ -57,6 +57,16 @@ let currentSort = "date-desc";
 async function loadAll() {
   const res = await send({ type: "GET_SESSIONS" });
   state = res;
+  if (reading()) {
+    const fresh = scopeEntries().find(entry => entry.id === currentEntryId);
+    if (!fresh) entryModal.classList.add("hidden");
+    else if (isSplit()) {
+      const body = entryModal.querySelector(".modal-body");
+      const scroll = body.scrollTop;
+      openEntryModal(fresh);
+      body.scrollTop = scroll;
+    }
+  }
   byId("trash-count").textContent = res.trashCount ? " (" + res.trashCount + ")" : "";
   renderSessions();
   renderColorFilter();
@@ -296,6 +306,9 @@ function renderEntries() {
   const list = document.getElementById("entries-list");
   const entries = getSortedFilteredEntries(query);
 
+  if (isSplit() && reading() && (selecting || !entries.some(entry => entry.id === currentEntryId))) {
+    entryModal.classList.add("hidden");
+  }
   updateSelection(entries);
   const filtered = Boolean(sectionFilter !== null || query.trim() || activeColorFilter || favoritesOnly);
   document.getElementById("search-summary").hidden = !filtered;
@@ -321,6 +334,17 @@ function renderEntries() {
     const accentColor = entry.color || entry.workColor || currentSessionColor;
     const card = document.createElement("div");
     card.className = "entry-card";
+    card.dataset.id = entry.id;
+    if (reading() && entry.id === currentEntryId) card.setAttribute("aria-current", "true");
+    if (!selecting) {
+      card.tabIndex = 0;
+      card.onkeydown = event => {
+        if (event.target === card && ["Enter", " "].includes(event.key)) {
+          event.preventDefault();
+          card.click();
+        }
+      };
+    }
     card.draggable = !selecting;
     card.ondragstart = event => {
       draggedEntry = entry.id;
@@ -366,10 +390,35 @@ function renderEntries() {
 // ─── Entry modal ──────────────────────────────────────────────────────────────
 
 const entryModal = document.getElementById("modal-entry");
+const libraryTab = new URLSearchParams(location.search).has("library");
+const wideScreen = matchMedia("(min-width: 840px)");
+document.body.classList.toggle("library", libraryTab);
+byId("library-open").hidden = libraryTab;
+byId("library-open").onclick = () => browser.tabs.create({
+  url: browser.runtime.getURL("sidebar/sidebar.html?library")
+});
+
+function isSplit() {
+  return libraryTab && wideScreen.matches;
+}
+
+function reading() {
+  return !entryModal.classList.contains("hidden") && !entryModal.classList.contains("editing");
+}
+
+function updateTextStats() {
+  const text = byId("modal-text").value;
+  const words = text.match(/[\p{L}\p{N}]+(?:[-’'][\p{L}\p{N}]+)*/gu)?.length || 0;
+  const chars = Array.from(text).length;
+  byId("text-stats").textContent = t(`Слов ${words} · Знаков ${chars}`, `Words ${words} · Characters ${chars}`);
+}
+byId("modal-text").addEventListener("input", updateTextStats);
+
 const editButton = document.getElementById("modal-edit");
 
 function setEntryEditing(editing) {
   entryModal.classList.toggle("editing", editing);
+  document.querySelector(".app").inert = editing;
   if (editing) originalFields = editorSnapshot();
   editButton.textContent = editing ? t("Отмена", "Cancel") : t("Редактировать", "Edit");
   entryModal.querySelector(".modal-body").scrollTop = 0;
@@ -433,6 +482,11 @@ function openEntryModal(entry) {
     entry.savedAt ? new Date(entry.savedAt).toLocaleString("ru") : state.sessions[currentWork]?.name || "";
 
   updateEntrySwatches();
+  updateTextStats();
+  for (const card of document.querySelectorAll(".entry-card")) {
+    if (card.dataset.id === entry.id) card.setAttribute("aria-current", "true");
+    else card.removeAttribute("aria-current");
+  }
   entryModal.classList.remove("hidden");
   setEntryEditing(false);
 }
@@ -493,7 +547,7 @@ document.getElementById("modal-save").addEventListener("click", async () => {
   if (creating && saved.ok) notify(t("Заметка сохранена", "Note saved"));
   if (!saved.ok) return notify(t("Не удалось сохранить", "Save failed"));
   setEntryEditing(false);
-  document.getElementById("modal-entry").classList.add("hidden");
+  if (!isSplit() || creating) entryModal.classList.add("hidden");
   await loadAll();
 });
 
@@ -619,7 +673,7 @@ browser.storage.onChanged.addListener((changes, area) => {
   if (!changes.sessions && !changes.trash) return;
   // Не обновляем пока открыта модалка цитаты — иначе сбросятся несохранённые изменения
   const modalOpen = !document.getElementById("modal-entry").classList.contains("hidden");
-  if (!modalOpen) loadAll();
+  if (!modalOpen || (isSplit() && reading())) loadAll();
 });
 
 // ─── Start ────────────────────────────────────────────────────────────────────

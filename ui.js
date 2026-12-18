@@ -78,6 +78,19 @@ const labels = {
   "Поиск по записям…": "Search entries…",
   "+ Заметка": "+ Note",
   "Использовано в работе": "Used in project",
+  "Библиотека ↗": "Library ↗",
+  "Библиотека во вкладке ↗": "Open library in a tab ↗",
+  "Открыть в новой вкладке": "Open in a new tab",
+  "Выберите запись": "Select an entry",
+  "Откройте запись слева или создайте заметку.": "Open an entry on the left or create a note.",
+  "Вид списка": "List view",
+  "Подробный": "Detailed",
+  "Компактный": "Compact",
+  "Размер текста записей": "Entry text size",
+  "Мелкий": "Small",
+  "Обычный": "Default",
+  "Крупный": "Large",
+  "Очень крупный": "Extra large",
   "Тема": "Theme",
   "Системная": "System",
   "Светлая": "Light",
@@ -103,19 +116,26 @@ if (!isRussian) {
   }
 }
 
-const themePicker = document.getElementById("theme");
-function applyTheme(theme = "auto") {
-  document.documentElement.dataset.theme = theme;
-  if (themePicker) themePicker.value = theme;
+const appearance = { theme: "auto", density: "regular", textSize: "normal" };
+function applyPreference(key, value = appearance[key]) {
+  document.documentElement.dataset[key] = value;
+  const picker = document.getElementById(key);
+  if (picker) picker.value = value;
 }
-if (themePicker) themePicker.onchange = () => browser.storage.local.set({ theme: themePicker.value });
+for (const key of Object.keys(appearance)) {
+  const picker = document.getElementById(key);
+  if (picker) picker.onchange = () => browser.storage.local.set({ [key]: picker.value });
+}
 browser.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && changes.theme) applyTheme(changes.theme.newValue);
+  if (area !== "local") return;
+  for (const key of Object.keys(appearance)) {
+    if (changes[key]) applyPreference(key, changes[key].newValue);
+  }
 });
-browser.storage.local.get(["theme", "welcomed"]).then(({ theme, welcomed }) => {
-  applyTheme(theme);
+browser.storage.local.get([...Object.keys(appearance), "welcomed"]).then(settings => {
+  for (const key of Object.keys(appearance)) applyPreference(key, settings[key]);
   const welcome = document.getElementById("welcome");
-  if (welcome && !welcomed) {
+  if (welcome && !settings.welcomed) {
     welcome.showModal();
     welcome.onclose = () => browser.storage.local.set({ welcomed: true });
   }

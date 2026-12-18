@@ -68,7 +68,7 @@ async function init() {
   });
   const open = document.getElementById("btn-sidebar");
   const useSidebar = browser.runtime.getManifest().manifest_version === 2 && browser.sidebarAction;
-  if (!useSidebar) open.textContent = t("Открыть библиотеку", "Open library");
+  if (!useSidebar) open.textContent = t("Библиотека в отдельном окне", "Open library in a window");
   open.onclick = async () => {
     try {
       if (useSidebar) await browser.sidebarAction.open();

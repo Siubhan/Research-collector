@@ -459,3 +459,46 @@ body {
 #publication p, #references p { font-size: 12px; color: var(--muted); }
 #refs-list { white-space: pre-wrap; margin: 12px 0; font-size: 13px; line-height: 1.5; }
 .source-group { font-size: 13px; color: var(--accent); overflow-wrap: anywhere; }
+
+/* Reading preferences apply to the sidebar and the library tab. */
+:root { --entry-size: 14px; }
+:root[data-text-size=small] { --entry-size: 12px; }
+:root[data-text-size=large] { --entry-size: 17px; }
+:root[data-text-size=larger] { --entry-size: 20px; }
+.entry-text { font-size: calc(var(--entry-size) - 1px); }
+.entry-title, .entry-text { overflow-wrap: anywhere; padding-right: 16px; }
+#modal-text, #modal-comment, #preview-text, #preview-comment { font-size: var(--entry-size); }
+#preview-title { font-size: calc(var(--entry-size) + 3px); }
+[data-density=compact] .entries-list { gap: 3px; }
+[data-density=compact] .entry-card { padding: 5px 8px; border-radius: 5px; }
+[data-density=compact] .entry-text { -webkit-line-clamp: 1; }
+[data-density=compact] .entry-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[data-density=compact] .entry-meta { margin-top: 2px; flex-wrap: nowrap; }
+.entry-info { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; color: var(--muted); font-size: 11px; }
+#reader-hint { display: none; }
+#library-open { color: var(--accent); }
+.library #modal-entry .modal-box { max-width: 740px; }
+.library #modal-text { min-height: 10em; }
+@media (min-width: 840px) {
+  .library { --rail: clamp(385px, 36vw, 520px); }
+  .library .app { width: var(--rail); border-right: 1px solid var(--border); }
+  .library #reader-hint {
+    position: fixed; inset: 0 0 0 var(--rail); display: grid;
+    justify-items: center; align-content: center; gap: 12px; text-align: center;
+    background: var(--surface); padding: 32px;
+  }
+  .library #reader-hint h2 { font-size: 21px; }
+  .library #reader-hint p { color: var(--muted); }
+  .library #modal-entry:not(.editing) {
+    left: var(--rail); background: var(--surface); z-index: 0;
+  }
+  .library #modal-entry:not(.editing) .modal-box {
+    width: 100%; height: 100%; max-height: none; border: 0; border-radius: 0;
+  }
+  .library #modal-entry:not(.editing) .modal-body { flex: 1; padding-block: 28px; }
+  .library .entry-preview { gap: 16px; line-height: 1.75; }
+  .library #preview-text { padding: 10px 18px; background: var(--bg); }
+  .library .modal-actions { flex-direction: row; }
+  .library .entry-card[aria-current=true] { border-color: var(--accent); background: var(--surface2); }
+  .library .modal-footer { padding-block: 16px; }
+}
