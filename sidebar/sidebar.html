@@ -31,6 +31,7 @@
           <div class="work-search">
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6"/></svg>
             <input type="search" id="work-search" placeholder="Найти работу…" aria-label="Найти работу" />
+            <button type="button" class="tool" id="manage-works" aria-pressed="false"></button>
           </div>
           <div id="sessions-list" class="sessions-list"></div>
         </div>
@@ -95,19 +96,27 @@
     <div class="modal-box">
       <div class="modal-header">
         <h3 id="entry-heading"></h3>
+        <button id="favorite" class="icon-btn">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3l2.9 5.9 6.5 1-4.7 4.5 1.1 6.5L12 18l-5.8 2.9 1.1-6.5-4.7-4.5 6.5-1Z"/></svg>
+        </button>
         <button id="modal-edit" class="chip-btn">Редактировать</button>
-        <button id="modal-close" class="icon-btn">✕</button>
+        <button id="modal-close" aria-label="Закрыть" class="icon-btn">×</button>
       </div>
       <div class="modal-body">
         <div class="entry-preview">
           <h4 id="preview-title"></h4>
           <p id="preview-text"></p>
+          <div id="reading-source">
+            <strong id="source-label"></strong>
+            <a id="modal-url" class="modal-url" target="_blank" rel="noopener"></a>
+          </div>
           <p id="preview-comment"></p>
           <p id="preview-tags"></p>
-          <label><input type="checkbox" id="used" /> Использовано в работе</label>
-          <button id="favorite" class="chip-btn"></button>
-          <button id="copy-quote" class="btn-secondary">Копировать с источником</button>
-          <button id="copy-ref" class="btn-secondary">Копировать ссылку по ГОСТ</button>
+          <label class="usage"><input type="checkbox" id="used" /> Использовано в работе</label>
+          <div class="copy-actions">
+            <button id="copy-quote"></button>
+            <button id="copy-ref" aria-label="Копировать ссылку по ГОСТ"></button>
+          </div>
           <small id="copy-status" role="status"></small>
         </div>
         <div class="entry-editor">
@@ -152,8 +161,6 @@
           <label for="tags" class="field-label">Теги через запятую</label>
           <input id="tags" class="modal-input" placeholder="Теория, глава 2" />
         </div>
-        <label class="field-label" id="source-label">Источник</label>
-        <a id="modal-url" class="modal-url" href="#" target="_blank"></a>
       </div>
       <div class="modal-footer">
         <div class="entry-info"><span id="modal-date" class="modal-date"></span>
