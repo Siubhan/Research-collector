@@ -23,41 +23,6 @@ function generateId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2);
 }
 
-// ─── Text Fragment helper ─────────────────────────────────────────────────────
-
-function buildSourceUrl(text, rawUrl) {
-  try {
-    const url = new URL(rawUrl);
-    const isPdf = url.pathname.toLowerCase().endsWith(".pdf") ||
-                  (url.searchParams.has("file") && rawUrl.toLowerCase().includes(".pdf"));
-    if (isPdf) return rawUrl;
-
-    const trimmed = text.trim().replace(/\s+/g, " ");
-    if (trimmed.length === 0) return rawUrl;
-
-    url.hash = "";
-    const base = url.toString();
-
-    let fragment;
-    if (trimmed.length <= 100) {
-      fragment = encodeTextFragment(trimmed);
-    } else {
-      const start = trimmed.slice(0, 50).trim();
-      const end = trimmed.slice(-50).trim();
-      fragment = encodeTextFragment(start) + "," + encodeTextFragment(end);
-    }
-
-    return base + "#:~:text=" + fragment;
-  } catch {
-    return rawUrl;
-  }
-}
-
-function encodeTextFragment(str) {
-  return encodeURIComponent(str)
-    .replace(/[!'()*]/g, c => "%" + c.charCodeAt(0).toString(16).toUpperCase());
-}
-
 // Storage writes replace the sessions object. Serialize read-modify-write cycles.
 let pending = Promise.resolve();
 function enqueue(task) {
@@ -79,7 +44,7 @@ async function pinWork(id) {
 
 async function getSessions() {
   const data = await getData();
-  return { sessions: data.sessions, activeSession: data.activeSession };
+  return { sessions: data.sessions, activeSession: data.activeSession, trashCount: data.trash?.length || 0 };
 }
 
 async function createSession(name, color) {

@@ -14,7 +14,7 @@ In the sidebar, press `/` to search and `Esc` to close an editor or leave select
 
 ## Data and recovery
 
-**Data** shows project totals, JSON backup, import and trash. Restore wanted items before making a backup. Trash is excluded and remains in local storage until purged. Import creates separate projects with new IDs and accepts a backup or single-project JSON. TXT and Markdown exports are also available. See [privacy](PRIVACY.md).
+**Data** shows project totals, JSON backup and import. Open **Trash** directly from the header to restore or permanently delete items. Restore wanted items before making a backup. Trash is excluded and remains in local storage until purged. Import creates separate projects with new IDs and accepts a backup or single-project JSON. TXT and Markdown exports are also available. See [privacy](PRIVACY.md).
 
 ## Development and release
 

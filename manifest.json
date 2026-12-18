@@ -23,6 +23,7 @@
   "background": {
     "scripts": [
       "locale.js",
+      "background/source.js",
       "background/backup.js",
       "background/background.js"
     ]

@@ -13,7 +13,7 @@ byId("favorites").onclick = () => {
 
 function reference(entry) {
   const title = entry.pageTitle || shortUrl(entry.url);
-  const url = entry.url.split(":~:text=")[0].replace(/#$/, "");
+  const url = sourceUrl(entry.url);
   const date = entry.savedAt ? new Date(entry.savedAt).toLocaleDateString("ru-RU") : "";
   return title + ". URL: " + url + (date ? " (дата обращения: " + date + ")" : "") + ".";
 }
@@ -29,7 +29,7 @@ async function copyText(text) {
 
 function setupReading(entry) {
   byId("copy-status").textContent = "";
-  byId("copy-quote").onclick = () => copyText([entry.text, entry.pageTitle, entry.url].filter(Boolean).join("\n"));
+  byId("copy-quote").onclick = () => copyText([entry.text, entry.pageTitle, sourceUrl(entry.url)].filter(Boolean).join("\n"));
   byId("copy-ref").disabled = !entry.url;
   byId("copy-ref").title = t("Шаблон для веб-страницы. Дата обращения взята из даты сохранения.", "Web page template using the save date as the access date.");
   byId("copy-ref").onclick = () => copyText(reference(entry));
@@ -95,7 +95,7 @@ async function renderTrash() {
       button.onclick = async () => {
         if (!restore && !await confirmDelete(t("Удалить навсегда? ", "Delete permanently? ") + title.textContent, true)) return;
         const result = await send({ type: "CHANGE_TRASH", id: (work || entry).id, restore });
-        byId("data-status").textContent = result.ok ? (restore ? t("Восстановлено", "Restored") : t("Удалено навсегда", "Permanently deleted")) : t("Не удалось выполнить действие", "Action failed");
+        byId("trash-status").textContent = result.ok ? (restore ? t("Восстановлено", "Restored") : t("Удалено навсегда", "Permanently deleted")) : t("Не удалось выполнить действие", "Action failed");
         await renderTrash();
         await loadAll();
       };
@@ -108,12 +108,17 @@ async function renderTrash() {
 byId("tools-open").onclick = () => {
   byId("data-status").textContent = "";
   const entries = state.sessions[state.activeSession].entries;
-  const sources = new Set(entries.map(e => e.url?.split("#:~:text=")[0]).filter(Boolean));
+  const sources = new Set(entries.map(e => sourceUrl(e.url)).filter(Boolean));
   byId("stats").textContent = [
     t("Цитаты", "Quotes") + " · " + entries.length,
     t("Источники", "Sources") + " · " + sources.size,
     t("Комментарии", "Comments") + " · " + entries.filter(e => e.comment?.trim()).length
   ].join("   /   ");
   byId("tools").showModal();
+};
+
+byId("trash-open").onclick = () => {
+  byId("trash-status").textContent = "";
+  byId("trash-dialog").showModal();
   renderTrash();
 };

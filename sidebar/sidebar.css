@@ -389,23 +389,26 @@ body {
   display: flex; align-items: center; justify-content: space-between;
   flex-wrap: wrap; gap: 4px; margin-bottom: 8px; font-size: 12px;
 }
-#tools, #confirm-delete {
+#trash-dialog, #tools, #confirm-delete {
   margin: auto; width: min(340px, 92vw); padding: 18px;
   background: var(--bg); color: var(--text); border: 1px solid var(--border);
   border-radius: 12px; overflow-wrap: anywhere;
 }
-#tools::backdrop, #confirm-delete::backdrop { background: rgba(0,0,0,.65); }
+#trash-dialog::backdrop, #tools::backdrop, #confirm-delete::backdrop { background: rgba(0,0,0,.65); }
 #confirm-delete p { margin: 12px 0 16px; line-height: 1.5; }
 #confirm-delete form > div { display: flex; gap: 8px; justify-content: flex-end; }
 #tools-open { margin-left: auto; }
-#tools { max-height: 90vh; overflow-y: auto; }
-#tools form { float: right; }
-#tools p { margin: 10px 0; line-height: 1.5; }
+#trash-dialog, #tools { max-height: 90vh; overflow-y: auto; }
+#trash-dialog form, #tools form { float: right; }
+#trash-dialog p, #tools p { margin: 10px 0; line-height: 1.5; }
 #trash section { padding: 10px 0; border-top: 1px solid var(--border); }
 #trash button { margin: 5px 5px 0 0; }
 #preview-tags, #copy-status, #favorites[aria-pressed=true] { color: var(--accent); }
 .entry-preview button { white-space: normal; }
-.header { gap: 6px; }
+.header { gap: 6px; flex-wrap: wrap; }
+#trash-open { white-space: nowrap; }
+#trash-count { color: var(--accent); font-weight: 600; }
+#trash { overflow-wrap: anywhere; }
 .header h1 { font-size: 14px; }
 #options { margin-left: auto; }
 #tools-open { margin-left: 0; }

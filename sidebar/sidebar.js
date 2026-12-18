@@ -57,6 +57,7 @@ let currentSort = "date-desc";
 async function loadAll() {
   const res = await send({ type: "GET_SESSIONS" });
   state = res;
+  byId("trash-count").textContent = res.trashCount ? " (" + res.trashCount + ")" : "";
   renderSessions();
   renderColorFilter();
   renderEntries();
@@ -331,9 +332,9 @@ function openEntryModal(entry) {
   document.getElementById("modal-title").value = entry.title || "";
   document.getElementById("modal-text").value = entry.text;
   const urlEl = document.getElementById("modal-url");
-  urlEl.textContent = entry.url || "";
+  urlEl.textContent = sourceUrl(entry.url);
   urlEl.removeAttribute("href");
-  if (/^(https?|file):/i.test(entry.url)) urlEl.href = entry.url;
+  if (/^(https?|file):/i.test(entry.url)) urlEl.href = navigationUrl(entry);
   document.getElementById("modal-comment").value = entry.comment || "";
   document.getElementById("modal-date").textContent =
     entry.savedAt ? new Date(entry.savedAt).toLocaleString("ru") : "";
@@ -497,7 +498,9 @@ document.getElementById("btn-export-md").addEventListener("click", () => exportM
 // ─── Live update from background ─────────────────────────────────────────────
 
 browser.storage.onChanged.addListener((changes, area) => {
-  if (area !== "local" || !changes.sessions) return;
+  if (area !== "local") return;
+  if (changes.trash && byId("trash-dialog").open) renderTrash();
+  if (!changes.sessions && !changes.trash) return;
   // Не обновляем пока открыта модалка цитаты — иначе сбросятся несохранённые изменения
   const modalOpen = !document.getElementById("modal-entry").classList.contains("hidden");
   if (!modalOpen) loadAll();

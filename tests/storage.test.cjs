@@ -66,7 +66,9 @@ test("trash restores a quote and purges a work", async () => {
   await send("DELETE_ENTRY", { entryId: id });
   assert.equal((await send("GET_TRASH"))[0].entry.id, id);
   await send("CHANGE_TRASH", { id, restore: true });
+  assert.equal((await send("GET_SESSIONS")).trashCount, 0);
   await send("DELETE_SESSION", { sessionId: activeSession });
+  assert.equal((await send("GET_SESSIONS")).trashCount, 1);
   assert.equal((await send("GET_TRASH"))[0].work.entries[0].id, id);
   await send("CHANGE_TRASH", { id: activeSession, restore: false });
   assert.equal((await send("GET_TRASH")).length, 0);

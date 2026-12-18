@@ -15,6 +15,7 @@
       <h1>Research Collector</h1>
       <button id="options" class="icon-btn" title="Настройки">⚙</button>
       <button class="chip-btn" id="tools-open">Данные</button>
+      <button class="chip-btn" id="trash-open"><span>Корзина</span><span id="trash-count"></span></button>
     </header>
 
     <!-- Сессии -->
@@ -188,7 +189,7 @@
   <dialog id="confirm-delete" aria-labelledby="delete-question">
     <form method="dialog">
       <h3 id="delete-question"></h3>
-      <p>Объект можно будет восстановить из корзины в разделе «Данные».</p>
+      <p>Объект можно будет восстановить через кнопку «Корзина».</p>
       <div>
         <button value="cancel" class="btn-secondary" autofocus>Отмена</button>
         <button value="delete" class="btn-danger">Удалить</button>
@@ -207,7 +208,11 @@
     <button class="btn-secondary" id="import">Импортировать JSON</button>
     <input type="file" id="backup-file" accept=".json,application/json" hidden />
     <p id="data-status" role="status"></p>
-    <h3>Корзина</h3>
+  </dialog>
+  <dialog id="trash-dialog" aria-labelledby="trash-title">
+    <form method="dialog"><button class="icon-btn" aria-label="Закрыть">✕</button></form>
+    <h3 id="trash-title">Корзина</h3>
+    <p id="trash-status" role="status"></p>
     <p>Если исходная работа удалена, цитата вернётся в активную работу.</p>
     <div id="trash"></div>
   </dialog>
@@ -218,10 +223,11 @@
   <dialog id="welcome">
     <h3>Research Collector</h3>
     <p>Выделите текст на странице и откройте контекстное меню. Выберите сохранение цитаты или сохранение с комментарием.</p>
-    <p>Нажмите название работы, чтобы переключиться. В разделе «Данные» доступны статистика, резервная копия и корзина.</p>
+    <p>Нажмите название работы, чтобы переключиться. В разделе «Данные» доступны статистика и резервная копия. Удалённые записи ищите в «Корзине».</p>
     <form method="dialog"><button class="btn-primary">Начать</button></form>
   </dialog>
   <script src="../locale.js"></script>
+  <script src="../background/source.js"></script>
   <script src="../ui.js"></script>
   <script src="tools.js"></script>
   <script src="actions.js"></script>
