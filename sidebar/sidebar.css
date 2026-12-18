@@ -427,24 +427,23 @@ body:not(.library) .header h1 { display: none; }
 .icon-btn:hover { color: var(--text); }
 
 /* ── Color picker ── */
-.color-picker { display: flex; flex-wrap: wrap; gap: 8px; }
-
+.color-picker {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 24px));
+  gap: 6px clamp(2px, 2vw, 8px);
+  padding: 3px;
+}
 .color-swatch {
-  width: 28px; height: 28px; border-radius: 50%;
-  border: 2px solid transparent; cursor: pointer;
-  transition: border-color .15s;
+  width: 100%; aspect-ratio: 1; border-radius: 50%; cursor: pointer;
+  border: 1px solid #0001;
 }
-.color-swatch.selected,
-.color-swatch:hover { border-color: #fff; }
-
 .color-swatch--none {
-  background: var(--surface2);
-  color: var(--muted); font-size: 13px;
-  display: flex; align-items: center; justify-content: center;
-  border-color: var(--border);
+  background: transparent; color: var(--muted); font-size: 12px;
+  display: grid; place-items: center; border-color: var(--muted);
 }
-.color-swatch--none.selected,
-.color-swatch--none:hover { border-color: #fff; color: var(--text); }
+.color-swatch:hover { outline: 1px solid var(--muted); outline-offset: 2px; }
+.color-swatch.selected { outline: 2px solid var(--text); outline-offset: 1px; color: var(--text); }
+.color-swatch:focus-visible { outline: 2px dashed var(--text); outline-offset: 2px; }
 
 .chip-count { color: var(--muted); font-size: 12px; }
 #search-summary:not([hidden]) {

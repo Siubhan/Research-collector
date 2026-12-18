@@ -568,7 +568,9 @@ function openEntryModal(entry) {
 
 function updateEntrySwatches() {
   document.querySelectorAll("#entry-color-picker .color-swatch").forEach(btn => {
-    btn.classList.toggle("selected", btn.dataset.color === selectedEntryColor);
+    const chosen = btn.dataset.color === selectedEntryColor;
+    btn.classList.toggle("selected", chosen);
+    btn.setAttribute("aria-pressed", String(chosen));
   });
 }
 
@@ -686,7 +688,9 @@ function openSessionModal(session = null) {
 
 function updateSessionSwatches() {
   document.querySelectorAll("#modal-session .color-swatch").forEach(btn => {
-    btn.classList.toggle("selected", btn.dataset.color === selectedSessionColor);
+    const chosen = btn.dataset.color === selectedSessionColor;
+    btn.classList.toggle("selected", chosen);
+    btn.setAttribute("aria-pressed", String(chosen));
   });
 }
 

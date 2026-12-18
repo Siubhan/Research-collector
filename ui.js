@@ -148,7 +148,22 @@ browser.storage.local.get([...Object.keys(appearance), "welcomed"]).then(setting
   }
 });
 
-const palette = ["#7c6af7","#f76a6a","#6af7a0","#f7c46a","#6ac8f7","#f76ac8","#a0f76a","#f7a06a"];
+const palette = [
+  "#f76a6a", "#f7a06a", "#f7c46a", "#a0f76a", "#6af7a0", "#39bca9",
+  "#a2a4ad", "#6ac8f7", "#5486ed", "#7c6af7", "#b58af6", "#f76ac8", "#c68385"
+];
+if (document.getElementById("entry-color-picker")) {
+  for (const picker of document.querySelectorAll(".color-picker")) {
+    for (const color of palette) {
+      const button = document.createElement("button");
+      button.className = "color-swatch";
+      button.dataset.color = color;
+      button.style.backgroundColor = color;
+      button.title = color;
+      picker.append(button);
+    }
+  }
+}
 let colorNames = {};
 function applyColors(names = {}) {
   colorNames = names;
@@ -171,7 +186,7 @@ function applyColors(names = {}) {
     }
   }
   if (!document.getElementById("entry-color-picker")) return;
-  for (const swatch of document.querySelectorAll("#entry-color-picker [data-color]")) {
+  for (const swatch of document.querySelectorAll(".color-picker [data-color]")) {
     const color = swatch.dataset.color;
     if (color) swatch.title = names[color] || color;
     swatch.setAttribute("aria-label", swatch.title);
