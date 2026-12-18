@@ -3,7 +3,6 @@ const byId = id => document.getElementById(id);
 function setFavorites(enabled) {
   favoritesOnly = enabled;
   byId("favorites").setAttribute("aria-pressed", String(enabled));
-  byId("favorites").textContent = enabled ? "★" : "☆";
 }
 
 byId("favorites").onclick = () => {

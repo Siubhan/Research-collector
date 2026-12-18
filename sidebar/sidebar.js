@@ -183,7 +183,8 @@ function renderColorFilter() {
   if (!session) return;
 
   // Собираем только те цвета, которые реально используются
-  const usedColors = [...new Set(scopeEntries().map(e => e.color).filter(Boolean))];
+  const colors = new Set(scopeEntries().map(e => e.color || ""));
+  const usedColors = colors.size > 1 ? [...colors].filter(Boolean) : [];
   if (!usedColors.includes(activeColorFilter)) activeColorFilter = "";
 
   usedColors.forEach(color => {
@@ -659,11 +660,6 @@ document.getElementById("sort-select").addEventListener("change", e => {
   renderEntries();
 });
 
-// ─── Export ───────────────────────────────────────────────────────────────────
-
-document.getElementById("btn-export-json").addEventListener("click", () => exportJson(state.sessions[state.activeSession]));
-document.getElementById("btn-export-txt").addEventListener("click", () => exportTxt(state.sessions[state.activeSession]));
-document.getElementById("btn-export-md").addEventListener("click", () => exportMarkdown(state.sessions[state.activeSession]));
 
 // ─── Live update from background ─────────────────────────────────────────────
 
@@ -680,7 +676,6 @@ browser.storage.onChanged.addListener((changes, area) => {
 
 loadAll();
 
-byId("btn-export-docx").onclick = () => exportWord(state.sessions[state.activeSession]);
 byId("references-open").onclick = () => {
   const work = state.sessions[state.activeSession];
   const { lines } = references(work.entries);
