@@ -40,7 +40,7 @@ packages, then `node --test tests/*.test.cjs`. The Opera test reads the resultin
 The Opera package uses Manifest V3 and opens the library in a dedicated window.
 Firefox keeps its native sidebar. Each browser has separate local storage.
 
-For a local test, extract `web-ext-artifacts/research-collector-opera-3.2.0.zip`,
+For a local test, extract `web-ext-artifacts/research-collector-opera-3.2.1.zip`,
 open `opera://extensions`, enable developer mode and load the extracted folder.
 Check the selection menu on an ordinary HTTPS page, quick comments, duplicate
 detection, library window reuse, saving after a minute of inactivity, and all
