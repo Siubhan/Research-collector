@@ -285,26 +285,36 @@ body:not(.library) .header h1 { display: none; }
   border: none; border-radius: 0;
 }
 #modal-entry:not(.editing) .modal-body { flex: 1; padding: 22px 18px; }
-#modal-entry:not(.editing) .modal-actions { flex-direction: row; }
-#modal-entry:not(.editing) .modal-actions button {
-  flex: 1; padding: 7px 2px; background: transparent; border: 0; color: var(--text);
+#modal-entry:not(.editing) .modal-actions { flex-direction: row; gap: 8px; }
+#modal-entry:not(.editing) .modal-actions button { flex: 1; padding: 8px 4px; }
+#modal-entry:not(.editing) :is(#btn-move, #modal-delete, #modal-edit, .copy-actions button) {
+  border: 1px solid color-mix(in srgb, var(--text) 24%, var(--border));
+  border-radius: 7px; background: transparent; color: var(--text);
+  min-height: 34px; cursor: pointer;
 }
-#modal-entry:not(.editing) #modal-delete { color: var(--danger); }
-#modal-entry:not(.editing) .modal-actions button:hover { background: var(--surface2); }
+#modal-entry:not(.editing) :is(#btn-move, #modal-edit, .copy-actions button):hover {
+  background: var(--surface2); border-color: var(--muted);
+}
+#modal-entry:not(.editing) #modal-delete {
+  color: var(--danger); border-color: color-mix(in srgb, var(--danger) 75%, transparent);
+}
+#modal-entry:not(.editing) #modal-delete:hover {
+  background: color-mix(in srgb, var(--danger) 12%, transparent); border-color: var(--danger);
+}
 #reading-source { white-space: normal; font-size: 13px; }
 #reading-source:has([hidden]) { display: none; }
 #reading-source strong { font-weight: 500; }
 #reading-source a { color: var(--muted); margin-top: 2px; }
 .usage { font-size: 13px; color: var(--muted); cursor: pointer; }
 .usage input { accent-color: var(--accent); vertical-align: middle; }
-.copy-actions { display: flex; flex-wrap: wrap; gap: 6px 16px; }
-.copy-actions button, #preview-tags .chip-btn {
+.copy-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+#preview-tags .chip-btn {
   color: var(--accent); font-size: 12px; cursor: pointer;
   border: 0; padding: 4px 0; background: transparent; text-align: left;
 }
-.copy-actions button:not([hidden]) { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; }
+.copy-actions button:not([hidden]) { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 6px; flex: 1 1 130px; font-size: 12px; }
 .copy-actions svg { width: 15px; height: 15px; }
-.copy-actions button:hover, #preview-tags button:hover { text-decoration: underline; }
+#preview-tags button:hover { text-decoration: underline; }
 #preview-tags .chip-btn { margin-right: 8px; }
 #modal-entry .entry-preview { gap: 16px; }
 
