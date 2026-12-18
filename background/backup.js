@@ -24,6 +24,10 @@ function readBackup(input) {
         return {
           id: generateId(), text: entry.text, url: entry.url,
           title: string(entry.title), pageTitle: string(entry.pageTitle),
+          ...(entry.url && entry.bibliography ? { bibliography: {
+            title: string(entry.bibliography.title), author: string(entry.bibliography.author),
+            publisher: string(entry.bibliography.publisher), year: string(entry.bibliography.year)
+          }} : {}),
           section: string(entry.section), page: string(entry.page), used: entry.used === true,
           comment: string(entry.comment), color: color(entry.color),
           savedAt: Number.isFinite(entry.savedAt) ? entry.savedAt : null,

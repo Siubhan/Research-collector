@@ -12,6 +12,8 @@ The interface follows Firefox's language (Russian or English, with English as fa
 
 Use **+ Note** to write without a source in the active project. In the editor, enter a section name or choose an existing one. Drag an entry onto a section above the list to move it. Empty sections disappear. For quotes, enter the page or range manually. In reading mode, click a tag to filter or mark an entry as used.
 
+Edit **Source details** on a quote to set the author, publication title, publisher and year for the same URL in this project. Sort by source to group quotes. **Sources** lists the active project’s references using a GOST-style web template. Verify the dates and publication details. **Word** exports the project or selection by section with numbered citations and references. All processing is local.
+
 In the sidebar, press `/` to search and `Esc` to close an editor or leave selection mode. Save edits or a new quote with Ctrl+Enter (Command+Enter on macOS). The gear opens theme settings.
 
 ## Data and recovery
@@ -36,7 +38,7 @@ packages, then `node --test tests/*.test.cjs`. The Opera test reads the resultin
 The Opera package uses Manifest V3 and opens the library in a dedicated window.
 Firefox keeps its native sidebar. Each browser has separate local storage.
 
-For a local test, extract `web-ext-artifacts/research-collector-opera-3.0.0.zip`,
+For a local test, extract `web-ext-artifacts/research-collector-opera-3.1.0.zip`,
 open `opera://extensions`, enable developer mode and load the extracted folder.
 Check the selection menu on an ordinary HTTPS page, quick comments, duplicate
 detection, library window reuse, saving after a minute of inactivity, and all

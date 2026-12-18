@@ -96,7 +96,9 @@ body {
   overflow: hidden;
 }
 
-.export-row { display: flex; gap: 6px; }
+.export-row { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.export-row .chip-btn { padding-inline: 5px; }
+.entries-panel .panel-row { flex-wrap: wrap; gap: 4px; }
 
 /* Поиск + сортировка */
 .search-row {
@@ -389,18 +391,18 @@ body {
   display: flex; align-items: center; justify-content: space-between;
   flex-wrap: wrap; gap: 4px; margin-bottom: 8px; font-size: 12px;
 }
-#trash-dialog, #tools, #confirm-delete {
+#references, #trash-dialog, #tools, #confirm-delete {
   margin: auto; width: min(340px, 92vw); padding: 18px;
   background: var(--bg); color: var(--text); border: 1px solid var(--border);
   border-radius: 12px; overflow-wrap: anywhere;
 }
-#trash-dialog::backdrop, #tools::backdrop, #confirm-delete::backdrop { background: rgba(0,0,0,.65); }
+#references::backdrop, #trash-dialog::backdrop, #tools::backdrop, #confirm-delete::backdrop { background: rgba(0,0,0,.65); }
 #confirm-delete p { margin: 12px 0 16px; line-height: 1.5; }
 #confirm-delete form > div { display: flex; gap: 8px; justify-content: flex-end; }
 #tools-open { margin-left: auto; }
-#trash-dialog, #tools { max-height: 90vh; overflow-y: auto; }
-#trash-dialog form, #tools form { float: right; }
-#trash-dialog p, #tools p { margin: 10px 0; line-height: 1.5; }
+#references, #trash-dialog, #tools { max-height: 90vh; overflow-y: auto; }
+#references form, #trash-dialog form, #tools form { float: right; }
+#references p, #trash-dialog p, #tools p { margin: 10px 0; line-height: 1.5; }
 #trash section { padding: 10px 0; border-top: 1px solid var(--border); }
 #trash button { margin: 5px 5px 0 0; }
 #preview-tags, #copy-status, #favorites[aria-pressed=true] { color: var(--accent); }
@@ -451,3 +453,9 @@ body {
   flex: none; max-width: 80%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 #sections button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
+#publication { font-size: 13px; overflow-wrap: anywhere; }
+#publication summary { cursor: pointer; color: var(--accent); }
+#publication label { display: block; margin: 8px 0 3px; }
+#publication p, #references p { font-size: 12px; color: var(--muted); }
+#refs-list { white-space: pre-wrap; margin: 12px 0; font-size: 13px; line-height: 1.5; }
+.source-group { font-size: 13px; color: var(--accent); overflow-wrap: anywhere; }

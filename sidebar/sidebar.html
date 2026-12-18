@@ -41,6 +41,8 @@
           Записи
         </h2>
         <div class="export-row">
+          <button id="references-open" class="chip-btn">Источники</button>
+          <button id="btn-export-docx" class="chip-btn">Word</button>
           <button id="btn-export-json" class="chip-btn">JSON</button>
           <button id="btn-export-txt" class="chip-btn">TXT</button>
           <button id="btn-export-md" class="chip-btn">MD</button>
@@ -58,6 +60,7 @@
         <button id="bulk-move" class="chip-btn">Перенести…</button>
         <button id="bulk-export" class="chip-btn">JSON</button>
         <button id="bulk-txt" class="chip-btn">TXT</button>
+        <button id="bulk-docx" class="chip-btn">Word</button>
         <button id="bulk-md" class="chip-btn">MD</button>
         <span id="quantity"></span>
       </div>
@@ -129,6 +132,18 @@
           <label for="section-name" class="field-label">Раздел</label>
           <input id="section-name" class="modal-input" list="section-list" maxlength="80" placeholder="Например, Глава 1" />
           <datalist id="section-list"></datalist>
+          <details id="publication">
+            <summary>Данные источника</summary>
+            <p>Изменения применятся ко всем цитатам этого источника в работе.</p>
+            <label for="pub-title">Название источника</label>
+            <input id="pub-title" class="modal-input" />
+            <label for="pub-author">Автор</label>
+            <input id="pub-author" class="modal-input" />
+            <label for="pub-publisher">Издательство или сайт</label>
+            <input id="pub-publisher" class="modal-input" />
+            <label for="pub-year">Год издания</label>
+            <input id="pub-year" class="modal-input" />
+          </details>
           <label for="page-number" class="field-label" id="page-label">Страница</label>
           <input id="page-number" class="modal-input" maxlength="32" />
           <label class="field-label">Комментарий</label>
@@ -230,6 +245,15 @@
     <span id="notice-text"></span>
     <button id="undo" class="chip-btn">Отменить</button>
   </div>
+  <dialog id="references" aria-labelledby="refs-title">
+    <form method="dialog"><button class="icon-btn" aria-label="Закрыть">✕</button></form>
+    <h3 id="refs-title">Список литературы</h3>
+    <p id="refs-name"></p>
+    <p>Шаблон по ГОСТ для электронных источников. Проверьте данные перед сдачей.</p>
+    <div id="refs-list"></div>
+    <button class="btn-primary" id="refs-copy">Копировать список</button>
+    <span id="refs-status" role="status"></span>
+  </dialog>
   <dialog id="welcome">
     <h3>Research Collector</h3>
     <p>Выделите текст на странице и откройте контекстное меню. Выберите сохранение цитаты или сохранение с комментарием.</p>
@@ -242,6 +266,7 @@
   <script src="tools.js"></script>
   <script src="actions.js"></script>
   <script src="export.js"></script>
+  <script src="word.js"></script>
   <script src="sidebar.js"></script>
 </body>
 </html>

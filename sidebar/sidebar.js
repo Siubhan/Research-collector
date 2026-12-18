@@ -255,6 +255,7 @@ function getSortedFilteredEntries(query = "") {
       (e.title || "").toLowerCase().includes(q) ||
       (e.tags || []).some(tag => tag.toLowerCase().includes(q.replace(/^#/, ""))) ||
       (e.url || "").toLowerCase().includes(q) ||
+      Object.values(e.bibliography || {}).some(value => value.toLowerCase().includes(q)) ||
       (e.pageTitle || "").toLowerCase().includes(q) ||
       (e.comment || "").toLowerCase().includes(q)
     );
@@ -274,7 +275,7 @@ function getSortedFilteredEntries(query = "") {
       entries.sort((a, b) => b.savedAt - a.savedAt);
       break;
     case "source":
-      entries.sort((a, b) => (a.pageTitle || a.url || "").localeCompare(b.pageTitle || b.url || ""));
+      entries.sort((a, b) => publicationUrl(a).localeCompare(publicationUrl(b)));
       break;
     case "color":
       entries.sort((a, b) => (a.color || "").localeCompare(b.color || ""));
@@ -310,7 +311,13 @@ function renderEntries() {
   }
 
   list.innerHTML = "";
+  let previousSource;
   entries.forEach(entry => {
+    const key = publicationUrl(entry);
+    if (currentSort === "source" && key !== previousSource) {
+      list.append(makeElement("h3", "source-group", key ? sourceTitle(entry) : t("Заметки", "Notes")));
+      previousSource = key;
+    }
     const accentColor = entry.color || entry.workColor || currentSessionColor;
     const card = document.createElement("div");
     card.className = "entry-card";
@@ -321,7 +328,7 @@ function renderEntries() {
       event.dataTransfer.effectAllowed = "move";
     };
     card.ondragend = () => { draggedEntry = null; };
-    const sourceLabel = entry.url ? entry.pageTitle || shortUrl(entry.url) : t("Заметка", "Note");
+    const sourceLabel = entry.url ? sourceTitle(entry) : t("Заметка", "Note");
     const bar = makeElement("div", "entry-accent-bar");
     bar.style.backgroundColor = accentColor;
     const meta = makeElement("div", "entry-meta");
@@ -375,6 +382,12 @@ byId("note-new").onclick = () => {
   byId("modal-text").focus();
 };
 
+const publicationFields = ["title", "author", "publisher", "year"];
+let initialPublication;
+function readPublication() {
+  return Object.fromEntries(publicationFields.map(key => [key, byId("pub-" + key).value.trim()]));
+}
+
 function openEntryModal(entry) {
   byId("entry-heading").textContent = entry.url ? t("Цитата", "Quote") : t("Заметка", "Note");
   editButton.hidden = !entry.id;
@@ -382,7 +395,13 @@ function openEntryModal(entry) {
   const names = sectionNames(state.sessions[entry.workId]?.entries || []);
   byId("section-list").replaceChildren(...names.map(name => new Option(name, name)));
   byId("page-number").value = entry.page || "";
-  byId("source-label").textContent = t("Источник", "Source") + pageLabel(entry);
+  byId("publication").hidden = !entry.url;
+  byId("publication").open = false;
+  for (const key of publicationFields) {
+    byId("pub-" + key).value = entry.bibliography?.[key] || (key === "title" ? entry.pageTitle || "" : "");
+  }
+  initialPublication = JSON.stringify(readPublication());
+  byId("source-label").textContent = (entry.url ? sourceTitle(entry) : "") + pageLabel(entry);
   for (const id of ["page-number", "page-label", "source-label", "modal-url", "copy-ref"]) {
     byId(id).hidden = !entry.url;
   }
@@ -448,6 +467,9 @@ document.getElementById("modal-save").addEventListener("click", async () => {
       page: byId("page-number").value.trim(),
       color: selectedEntryColor
   };
+  if (!byId("publication").hidden && JSON.stringify(readPublication()) !== initialPublication) {
+    fields.bibliography = readPublication();
+  }
   if (!fields.text) {
     byId("modal-text").focus();
     return notify(t("Введите текст записи", "Enter some text"));
@@ -603,3 +625,22 @@ browser.storage.onChanged.addListener((changes, area) => {
 // ─── Start ────────────────────────────────────────────────────────────────────
 
 loadAll();
+
+byId("btn-export-docx").onclick = () => exportWord(state.sessions[state.activeSession]);
+byId("references-open").onclick = () => {
+  const work = state.sessions[state.activeSession];
+  const { lines } = references(work.entries);
+  byId("refs-name").textContent = work.name;
+  byId("refs-list").textContent = lines.join("\n\n") || t("В работе пока нет источников", "No sources in this project yet");
+  byId("refs-status").textContent = "";
+  byId("refs-copy").disabled = !lines.length;
+  byId("refs-copy").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      byId("refs-status").textContent = t("Скопировано", "Copied");
+    } catch {
+      byId("refs-status").textContent = t("Выделите список и скопируйте вручную", "Select and copy the list manually");
+    }
+  };
+  byId("references").showModal();
+};

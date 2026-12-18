@@ -15,8 +15,30 @@ function pageLabel(entry) {
   return entry.page ? t(", с. ", ", p. ") + entry.page : "";
 }
 
+function sourceTitle(entry) {
+  return entry.bibliography?.title || entry.pageTitle || shortUrl(entry.url);
+}
+
+function references(entries) {
+  const sources = new Map();
+  for (const entry of entries) {
+    const url = publicationUrl(entry);
+    if (url && (!sources.has(url) || entry.bibliography && !sources.get(url).bibliography)) {
+      sources.set(url, entry);
+    }
+  }
+  const numbers = new Map();
+  const lines = [];
+  for (const [url, entry] of sources) {
+    numbers.set(url, numbers.size + 1);
+    lines.push(numbers.size + ". " + reference({ ...entry, url, page: "" }));
+  }
+  return { numbers, lines };
+}
+
 function reference(entry) {
-  const title = entry.pageTitle || shortUrl(entry.url);
+  const info = entry.bibliography || {};
+  const title = [info.author, sourceTitle(entry), info.publisher, info.year].filter(Boolean).join(". ");
   const url = sourceUrl(entry.url);
   const date = entry.savedAt ? new Date(entry.savedAt).toLocaleDateString("ru-RU") : "";
   return title + pageLabel(entry) + ". URL: " + url + (date ? " (дата обращения: " + date + ")" : "") + ".";
@@ -43,7 +65,7 @@ function setupReading(entry) {
     await loadAll();
   };
   byId("copy-quote").textContent = entry.url ? t("Копировать с источником", "Copy with source") : t("Копировать текст", "Copy text");
-  byId("copy-quote").onclick = () => copyText([entry.text, (entry.pageTitle || "") + pageLabel(entry), sourceUrl(entry.url)].filter(Boolean).join("\n"));
+  byId("copy-quote").onclick = () => copyText([entry.text, (entry.url ? sourceTitle(entry) : "") + pageLabel(entry), sourceUrl(entry.url)].filter(Boolean).join("\n"));
   byId("copy-ref").disabled = !entry.url;
   byId("copy-ref").title = t("Шаблон для веб-страницы. Дата обращения взята из даты сохранения.", "Web page template using the save date as the access date.");
   byId("copy-ref").onclick = () => copyText(reference(entry));
@@ -130,7 +152,7 @@ async function renderTrash() {
 byId("tools-open").onclick = () => {
   byId("data-status").textContent = "";
   const entries = state.sessions[state.activeSession].entries;
-  const sources = new Set(entries.map(e => sourceUrl(e.url)).filter(Boolean));
+  const sources = new Set(entries.map(publicationUrl).filter(Boolean));
   byId("stats").textContent = [
     t("Записи", "Entries") + " · " + entries.length,
     t("Источники", "Sources") + " · " + sources.size,

@@ -43,3 +43,10 @@ function navigationUrl(entry) {
   }
   return raw;
 }
+
+// Page and section anchors identify passages within one publication.
+function publicationUrl(entry) {
+  const clean = sourceUrl(entry.url);
+  // Hash-based routers use the fragment to identify distinct documents.
+  return /#(?:!|\/)/.test(clean) ? clean : clean.split("#")[0];
+}

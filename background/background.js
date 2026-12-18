@@ -89,6 +89,13 @@ async function deleteSession(sessionId) {
 
 // ─── Entry operations ─────────────────────────────────────────────────────────
 
+function inheritSource(session, entry) {
+  if (entry.url) {
+    const known = session.entries.find(e => e.bibliography && publicationUrl(e) === publicationUrl(entry));
+    if (known) entry.bibliography = known.bibliography;
+  }
+}
+
 async function addEntry(entry, sessionId, allowDuplicate = false) {
   const data = await getData();
   const session = data.sessions[sessionId ?? data.activeSession];
@@ -97,6 +104,7 @@ async function addEntry(entry, sessionId, allowDuplicate = false) {
   if (!allowDuplicate && session.entries.some(e => normalize(e.text) === normalize(entry.text))) {
     return { ok: false, duplicate: true, sessionId: session.id };
   }
+  inheritSource(session, entry);
   session.entries.push({ id: generateId(), ...entry, savedAt: Date.now() });
   await setData(data);
   return { ok: true };
@@ -107,6 +115,12 @@ async function updateEntry(entryId, fields) {
   for (const session of Object.values(data.sessions)) {
     const idx = session.entries.findIndex(e => e.id === entryId);
     if (idx !== -1) {
+      if (fields.bibliography && session.entries[idx].url) {
+        const key = publicationUrl(session.entries[idx]);
+        for (const other of session.entries) {
+          if (publicationUrl(other) === key) other.bibliography = fields.bibliography;
+        }
+      }
       session.entries[idx] = { ...session.entries[idx], ...fields };
       await setData(data);
       return { ok: true };
@@ -139,6 +153,7 @@ async function changeTrash(id, restore) {
       data.activeSession = id;
     } else {
       const target = data.sessions[item.sessionId] || data.sessions[data.activeSession];
+      inheritSource(target, item.entry);
       target.entries.push(item.entry);
       data.activeSession = target.id;
     }
@@ -156,7 +171,9 @@ async function moveEntries(moves) {
     if (!source || !destination || (from && source.id !== from)) return { ok: false };
     if (source === destination) continue;
     const index = source.entries.findIndex(e => e.id === id);
-    destination.entries.push(...source.entries.splice(index, 1));
+    const [entry] = source.entries.splice(index, 1);
+    inheritSource(destination, entry);
+    destination.entries.push(entry);
     undo.unshift({ id, target: source.id, from: target });
   }
   if (!undo.length) return { ok: false };

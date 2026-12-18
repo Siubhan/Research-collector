@@ -141,3 +141,19 @@ test("notes, usage flags and page ranges survive export and import", async () =>
   assert.equal(copy.entries[0].used, true);
   assert.equal(copy.entries[1].page, "12–14");
 });
+
+test("source edits are shared within the project and survive backup", async () => {
+  const send = start();
+  for (const text of ["first", "second"]) {
+    await send("ADD_ENTRY", { entry: { text, url: entry.url + "/#:~:text=" + text } });
+  }
+  const { sessions, activeSession } = await send("GET_SESSIONS");
+  const bibliography = { author: "A", title: "Study", year: "2026", publisher: "Press" };
+  await send("UPDATE_ENTRY", { entryId: sessions[activeSession].entries[0].id, fields: { bibliography } });
+  await send("ADD_ENTRY", { entry: { text: "third", url: entry.url + "/#chapter" } });
+  const input = (await send("GET_SESSIONS")).sessions[activeSession];
+  await send("RESTORE_BACKUP", { input });
+  const works = Object.values((await send("GET_SESSIONS")).sessions);
+  assert.equal(works.length, 2);
+  assert.ok(works.every(w => w.entries.length === 3 && w.entries.every(e => e.bibliography.author === "A")));
+});

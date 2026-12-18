@@ -12,7 +12,7 @@ function scopeEntries() {
 }
 
 function editorSnapshot() {
-  return JSON.stringify(["modal-title", "modal-text", "modal-comment", "tags", "page-number", "section-name"]
+  return JSON.stringify(["modal-title", "modal-text", "modal-comment", "tags", "page-number", "section-name", "pub-title", "pub-author", "pub-publisher", "pub-year"]
     .map(id => byId(id).value).concat(selectedEntryColor));
 }
 
@@ -69,7 +69,7 @@ function updateSelection(entries) {
   const visible = new Set(entries.map(entry => entry.id));
   for (const id of selected) if (!visible.has(id)) selected.delete(id);
   byId("quantity").textContent = selected.size;
-  byId("bulk-move").disabled = byId("bulk-export").disabled = byId("bulk-txt").disabled = byId("bulk-md").disabled = !selected.size;
+  byId("bulk-move").disabled = byId("bulk-export").disabled = byId("bulk-txt").disabled = byId("bulk-docx").disabled = byId("bulk-md").disabled = !selected.size;
 }
 
 byId("select-mode").onclick = () => {
@@ -93,6 +93,7 @@ function exportSelection(format) {
   if (entries.length) format({ name: t("Выбранные записи", "Selected entries"), entries });
 }
 byId("bulk-txt").onclick = () => exportSelection(exportTxt);
+byId("bulk-docx").onclick = () => exportSelection(exportWord);
 byId("bulk-md").onclick = () => exportSelection(exportMarkdown);
 byId("bulk-export").onclick = () => {
   const works = Object.values(state.sessions).map(work => ({
