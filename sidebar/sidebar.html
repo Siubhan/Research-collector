@@ -13,10 +13,10 @@
     <header class="header">
       <img class="logo-img" alt="" src="../icons/icon-48.png" />
       <h1>Research Collector</h1>
-      <button class="chip-btn" id="library-open" title="Открыть в новой вкладке">Библиотека ↗</button>
-      <button id="options" class="icon-btn" title="Настройки">⚙</button>
-      <button class="chip-btn" id="tools-open">Данные</button>
-      <button class="chip-btn" id="trash-open"><span>Корзина</span><span id="trash-count"></span></button>
+      <button class="tool" id="library-open" title="Открыть в новой вкладке"><span>Библиотека</span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></button>
+      <button class="tool" id="trash-open"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg><span>Корзина</span><span id="trash-count"></span></button>
+      <button id="tools-open" class="tool" title="Данные" aria-label="Данные"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6a8 3 0 1 0 16 0 8 3 0 1 0-16 0v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0"/></svg></button>
+      <button id="options" class="tool" title="Настройки" aria-label="Настройки"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3M6 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M13 17a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0"/></svg></button>
     </header>
 
     <!-- Сессии -->
@@ -28,46 +28,23 @@
           <span id="work-count" class="chip-count"></span>
         </summary>
         <div class="work-menu">
-          <input type="search" class="modal-input" id="work-search" placeholder="Найти работу…" aria-label="Найти работу" />
+          <div class="work-search">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6"/></svg>
+            <input type="search" id="work-search" placeholder="Найти работу…" aria-label="Найти работу" />
+            <button type="button" class="tool" id="manage-works" aria-pressed="false"></button>
+          </div>
           <div id="sessions-list" class="sessions-list"></div>
         </div>
       </details>
-      <button id="btn-new-session" class="chip-btn" title="Создать работу">＋ Новая</button>
+      <button id="btn-new-session" class="tool" title="Создать работу" aria-label="Создать работу"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 19V5h7l2 3h9v11H3ZM12 11v5m-2.5-2.5h5"/></svg></button>
+      <button id="note-new" class="chip-btn">+ Заметка</button>
     </section>
 
-    <!-- Записи текущей сессии -->
-    <section class="entries-panel">
-      <div class="panel-row">
-        <h2 class="panel-title">
-          Записи
-        </h2>
-        <div class="export-row">
-          <button id="references-open" class="chip-btn">Источники</button>
-          <button id="btn-export-docx" class="chip-btn">Word</button>
-          <button id="btn-export-json" class="chip-btn">JSON</button>
-          <button id="btn-export-txt" class="chip-btn">TXT</button>
-          <button id="btn-export-md" class="chip-btn">MD</button>
-        </div>
-      </div>
-
-      <!-- Поиск + сортировка -->
-      <div class="scope">
-        <label><input id="global" type="checkbox" /> Все работы</label>
-        <button id="note-new" class="chip-btn">+ Заметка</button>
-        <button id="select-mode" class="chip-btn">Выбрать</button>
-      </div>
-      <div id="bulk" hidden>
-        <button id="select-all" class="chip-btn">Все</button>
-        <button id="bulk-move" class="chip-btn">Перенести…</button>
-        <button id="bulk-export" class="chip-btn">JSON</button>
-        <button id="bulk-txt" class="chip-btn">TXT</button>
-        <button id="bulk-docx" class="chip-btn">Word</button>
-        <button id="bulk-md" class="chip-btn">MD</button>
-        <span id="quantity"></span>
-      </div>
+    <section class="entries-panel" aria-label="Записи">
       <div class="search-row">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6"/></svg>
         <input id="search" type="search" placeholder="Поиск по записям…" aria-label="Поиск по тексту, заметкам и источникам" />
-        <button id="favorites" class="chip-btn" aria-pressed="false" title="Только избранные" aria-label="Только избранные">☆</button>
+        <button id="favorites" class="chip-btn" aria-pressed="false" title="Только избранные" aria-label="Только избранные"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3l2.9 5.9 6.5 1-4.7 4.5 1.1 6.5L12 18l-5.8 2.9 1.1-6.5-4.7-4.5 6.5-1Z"/></svg></button>
         <select id="sort-select" aria-label="Сортировка цитат" class="sort-select">
           <option value="date-desc">Новые</option>
           <option value="date-asc">Старые</option>
@@ -76,6 +53,24 @@
         </select>
       </div>
 
+      <div class="scope">
+        <label><input id="global" type="checkbox" /> Все работы</label>
+        <button id="select-mode" class="tool">Выбрать</button>
+        <button id="references-open" class="tool" title="Источники" aria-label="Источники"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg></button>
+        <button class="tool" title="Экспорт" id="export-open" popovertarget="export-menu"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg><span>Экспорт</span></button>
+        <div id="export-menu" popover>
+          <strong id="export-target"></strong>
+          <button data-format="docx">Word (.docx)</button>
+          <button data-format="md">Markdown (.md)</button>
+          <button data-format="txt">TXT</button>
+          <button data-format="json">JSON</button>
+        </div>
+      </div>
+      <div id="bulk" hidden>
+        <button id="select-all" class="chip-btn">Все</button>
+        <button id="bulk-move" class="chip-btn">Перенести…</button>
+        <span id="quantity"></span>
+      </div>
       <!-- Фильтр по цвету -->
       <div id="search-summary" hidden>
         <span id="result-count" role="status"></span>
@@ -101,19 +96,27 @@
     <div class="modal-box">
       <div class="modal-header">
         <h3 id="entry-heading"></h3>
+        <button id="favorite" class="icon-btn">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3l2.9 5.9 6.5 1-4.7 4.5 1.1 6.5L12 18l-5.8 2.9 1.1-6.5-4.7-4.5 6.5-1Z"/></svg>
+        </button>
         <button id="modal-edit" class="chip-btn">Редактировать</button>
-        <button id="modal-close" class="icon-btn">✕</button>
+        <button id="modal-close" aria-label="Закрыть" class="icon-btn">×</button>
       </div>
       <div class="modal-body">
         <div class="entry-preview">
           <h4 id="preview-title"></h4>
           <p id="preview-text"></p>
+          <div id="reading-source">
+            <strong id="source-label"></strong>
+            <a id="modal-url" class="modal-url" target="_blank" rel="noopener"></a>
+          </div>
           <p id="preview-comment"></p>
           <p id="preview-tags"></p>
-          <label><input type="checkbox" id="used" /> Использовано в работе</label>
-          <button id="favorite" class="chip-btn"></button>
-          <button id="copy-quote" class="btn-secondary">Копировать с источником</button>
-          <button id="copy-ref" class="btn-secondary">Копировать ссылку по ГОСТ</button>
+          <label class="usage"><input type="checkbox" id="used" /> Использовано в работе</label>
+          <div class="copy-actions">
+            <button id="copy-quote"></button>
+            <button id="copy-ref" aria-label="Копировать ссылку по ГОСТ"></button>
+          </div>
           <small id="copy-status" role="status"></small>
         </div>
         <div class="entry-editor">
@@ -158,8 +161,6 @@
           <label for="tags" class="field-label">Теги через запятую</label>
           <input id="tags" class="modal-input" placeholder="Теория, глава 2" />
         </div>
-        <label class="field-label" id="source-label">Источник</label>
-        <a id="modal-url" class="modal-url" href="#" target="_blank"></a>
       </div>
       <div class="modal-footer">
         <div class="entry-info"><span id="modal-date" class="modal-date"></span>

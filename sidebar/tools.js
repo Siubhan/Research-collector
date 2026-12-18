@@ -3,7 +3,6 @@ const byId = id => document.getElementById(id);
 function setFavorites(enabled) {
   favoritesOnly = enabled;
   byId("favorites").setAttribute("aria-pressed", String(enabled));
-  byId("favorites").textContent = enabled ? "★" : "☆";
 }
 
 byId("favorites").onclick = () => {
@@ -64,7 +63,11 @@ function setupReading(entry) {
     else if (currentEntryId === entry.id) used.checked = !!entry.used;
     await loadAll();
   };
-  byId("copy-quote").textContent = entry.url ? t("Копировать с источником", "Copy with source") : t("Копировать текст", "Copy text");
+  const copy = byId("copy-quote");
+  copy.title = entry.url ? t("Копировать с источником", "Copy with source") : t("Копировать текст", "Copy text");
+  copy.setAttribute("aria-label", copy.title);
+  copy.replaceChildren(lineIcon("M9 9h11v12H9ZM15 6V3H4v12h2"), entry.url ? t("С источником", "With source") : t("Копировать текст", "Copy text"));
+  byId("copy-ref").replaceChildren(lineIcon("M9 9h11v12H9ZM15 6V3H4v12h2"), t("Ссылка по ГОСТ", "GOST reference"));
   byId("copy-quote").onclick = () => copyText([entry.text, (entry.url ? sourceTitle(entry) : "") + pageLabel(entry), sourceUrl(entry.url)].filter(Boolean).join("\n"));
   byId("copy-ref").disabled = !entry.url;
   byId("copy-ref").title = t("Шаблон для веб-страницы. Дата обращения взята из даты сохранения.", "Web page template using the save date as the access date.");
@@ -80,13 +83,18 @@ function setupReading(entry) {
     return button;
   }));
   const star = byId("favorite");
-  star.textContent = entry.favorite ? t("★ Убрать из избранного", "★ Remove from favorites") : t("☆ В избранное", "☆ Add to favorites");
+  function showFavorite(enabled) {
+    star.setAttribute("aria-pressed", String(!!enabled));
+    star.title = enabled ? t("Убрать из избранного", "Remove from favorites") : t("В избранное", "Add to favorites");
+    star.setAttribute("aria-label", star.title);
+  }
+  showFavorite(entry.favorite);
   star.onclick = async () => {
     const favorite = !entry.favorite;
     const result = await send({ type: "UPDATE_ENTRY", entryId: entry.id, fields: { favorite } });
     if (!result.ok) return;
     entry.favorite = favorite;
-    if (currentEntryId === entry.id) star.textContent = favorite ? t("★ Убрать из избранного", "★ Remove from favorites") : t("☆ В избранное", "☆ Add to favorites");
+    if (currentEntryId === entry.id) showFavorite(favorite);
     await loadAll();
   };
 }

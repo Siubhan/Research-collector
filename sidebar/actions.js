@@ -58,6 +58,7 @@ async function removeEntry(id) {
 
 function setSelecting(enabled) {
   selecting = enabled;
+  byId("export-open").disabled = enabled;
   selected.clear();
   byId("bulk").hidden = !enabled;
   byId("select-mode").textContent = enabled ? t("Готово", "Done") : t("Выбрать", "Select");
@@ -69,7 +70,7 @@ function updateSelection(entries) {
   const visible = new Set(entries.map(entry => entry.id));
   for (const id of selected) if (!visible.has(id)) selected.delete(id);
   byId("quantity").textContent = selected.size;
-  byId("bulk-move").disabled = byId("bulk-export").disabled = byId("bulk-txt").disabled = byId("bulk-docx").disabled = byId("bulk-md").disabled = !selected.size;
+  byId("bulk-move").disabled = byId("export-open").disabled = !selected.size;
 }
 
 byId("select-mode").onclick = () => {
@@ -92,20 +93,42 @@ function exportSelection(format) {
   const entries = getSortedFilteredEntries(search.value).filter(e => selected.has(e.id));
   if (entries.length) format({ name: t("Выбранные записи", "Selected entries"), entries });
 }
-byId("bulk-txt").onclick = () => exportSelection(exportTxt);
-byId("bulk-docx").onclick = () => exportSelection(exportWord);
-byId("bulk-md").onclick = () => exportSelection(exportMarkdown);
-byId("bulk-export").onclick = () => {
+function exportSelectedJson() {
   const works = Object.values(state.sessions).map(work => ({
     ...work, entries: work.entries.filter(entry => selected.has(entry.id))
   })).filter(work => work.entries.length);
   downloadWorks(works);
+}
+
+const exportMenu = byId("export-menu");
+exportMenu.onbeforetoggle = event => {
+  if (event.newState === "open") {
+    byId("export-target").textContent = selecting
+      ? t("Выбрано", "Selected") + " · " + selected.size
+      : state.sessions[state.activeSession].name;
+  }
+};
+exportMenu.ontoggle = () => {
+  if (!exportMenu.matches(":popover-open")) return;
+  const anchor = byId("export-open").getBoundingClientRect();
+  exportMenu.style.left = Math.max(6, anchor.right - exportMenu.offsetWidth) + "px";
+  exportMenu.style.top = Math.max(6, Math.min(anchor.bottom + 4, innerHeight - exportMenu.offsetHeight - 6)) + "px";
+};
+window.addEventListener("resize", () => exportMenu.hidePopover());
+exportMenu.onclick = event => {
+  const format = event.target.dataset.format;
+  if (!format) return;
+  exportMenu.hidePopover();
+  const writer = { docx: exportWord, txt: exportTxt, md: exportMarkdown, json: exportJson }[format];
+  if (!selecting) writer(state.sessions[state.activeSession]);
+  else if (selected.size && format === "json") exportSelectedJson();
+  else exportSelection(writer);
 };
 
 byId("options").onclick = () => browser.runtime.openOptionsPage();
 
 document.addEventListener("keydown", event => {
-  if (document.querySelector("dialog[open]") || picker.open) return;
+  if (exportMenu.matches(":popover-open") || document.querySelector("dialog[open]") || picker.open) return;
   if (event.key === "Escape") {
     if (!byId("modal-move").classList.contains("hidden")) byId("modal-move-close").click();
     else if (!byId("modal-session").classList.contains("hidden")) byId("modal-session-close").click();

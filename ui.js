@@ -1,4 +1,5 @@
 const labels = {
+  "Экспорт": "Export",
   "Данные": "Data",
   "Настройки": "Settings",
   "Выбрать работу": "Choose a project",
@@ -78,7 +79,7 @@ const labels = {
   "Поиск по записям…": "Search entries…",
   "+ Заметка": "+ Note",
   "Использовано в работе": "Used in project",
-  "Библиотека ↗": "Library ↗",
+  "Библиотека": "Library",
   "Библиотека во вкладке ↗": "Open library in a tab ↗",
   "Открыть в новой вкладке": "Open in a new tab",
   "Выберите запись": "Select an entry",
