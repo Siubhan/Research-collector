@@ -24,6 +24,7 @@ function readBackup(input) {
         return {
           id: generateId(), text: entry.text, url: entry.url,
           title: string(entry.title), pageTitle: string(entry.pageTitle),
+          section: string(entry.section), page: string(entry.page), used: entry.used === true,
           comment: string(entry.comment), color: color(entry.color),
           savedAt: Number.isFinite(entry.savedAt) ? entry.savedAt : null,
           tags: (entry.tags || []).map(string), favorite: entry.favorite === true

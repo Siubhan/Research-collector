@@ -18,7 +18,7 @@ function exportJson(session) {
 
 function exportTxt(session) {
   const text = session.entries.map((e, i) => {
-    let out = `[${i + 1}]${e.title ? " " + e.title : ""}\n${e.text}\n    — ${e.pageTitle}\n    ${sourceUrl(e.url)}\n    (сохранено: ${new Date(e.savedAt).toLocaleString("ru")})`;
+    let out = `[${i + 1}]${e.title ? " " + e.title : ""}\n${e.text}${e.url ? `\n    — ${e.pageTitle || ""}${pageLabel(e)}\n    ${sourceUrl(e.url)}` : ""}\n    (сохранено: ${new Date(e.savedAt).toLocaleString("ru")})`;
     if (e.comment) out += `\n    Комментарий: ${e.comment}`;
     return out;
   }).join("\n\n");
@@ -34,9 +34,13 @@ function exportMarkdown(session) {
 
   session.entries.forEach((e, i) => {
     if (e.title) md += `## ${e.title}\n\n`;
-    md += `> ${e.text.replace(/\n/g, "\n> ")}\n\n`;
-    const sourceLabel = e.pageTitle || sourceUrl(e.url);
-    md += `**Источник:** [${sourceLabel}](${sourceUrl(e.url)})\n\n`;
+    if (e.url) {
+      md += `> ${e.text.replace(/\n/g, "\n> ")}\n\n`;
+      const sourceLabel = e.pageTitle || sourceUrl(e.url);
+      md += `**Источник:** [${sourceLabel}](${sourceUrl(e.url)})${pageLabel(e)}\n\n`;
+    } else {
+      md += e.text + "\n\n";
+    }
     if (e.comment) md += `**Комментарий:** ${e.comment}\n\n`;
     md += `---\n\n`;
   });

@@ -11,11 +11,15 @@ byId("favorites").onclick = () => {
   renderEntries();
 };
 
+function pageLabel(entry) {
+  return entry.page ? t(", с. ", ", p. ") + entry.page : "";
+}
+
 function reference(entry) {
   const title = entry.pageTitle || shortUrl(entry.url);
   const url = sourceUrl(entry.url);
   const date = entry.savedAt ? new Date(entry.savedAt).toLocaleDateString("ru-RU") : "";
-  return title + ". URL: " + url + (date ? " (дата обращения: " + date + ")" : "") + ".";
+  return title + pageLabel(entry) + ". URL: " + url + (date ? " (дата обращения: " + date + ")" : "") + ".";
 }
 
 async function copyText(text) {
@@ -29,12 +33,30 @@ async function copyText(text) {
 
 function setupReading(entry) {
   byId("copy-status").textContent = "";
-  byId("copy-quote").onclick = () => copyText([entry.text, entry.pageTitle, sourceUrl(entry.url)].filter(Boolean).join("\n"));
+  const used = byId("used");
+  used.checked = !!entry.used;
+  used.onchange = async () => {
+    const value = used.checked;
+    const result = await send({ type: "UPDATE_ENTRY", entryId: entry.id, fields: { used: value } });
+    if (result.ok) entry.used = value;
+    else if (currentEntryId === entry.id) used.checked = !!entry.used;
+    await loadAll();
+  };
+  byId("copy-quote").textContent = entry.url ? t("Копировать с источником", "Copy with source") : t("Копировать текст", "Copy text");
+  byId("copy-quote").onclick = () => copyText([entry.text, (entry.pageTitle || "") + pageLabel(entry), sourceUrl(entry.url)].filter(Boolean).join("\n"));
   byId("copy-ref").disabled = !entry.url;
   byId("copy-ref").title = t("Шаблон для веб-страницы. Дата обращения взята из даты сохранения.", "Web page template using the save date as the access date.");
   byId("copy-ref").onclick = () => copyText(reference(entry));
   byId("tags").value = (entry.tags || []).join(", ");
-  byId("preview-tags").textContent = (entry.tags || []).map(tag => "#" + tag).join(" ");
+  byId("preview-tags").replaceChildren(...(entry.tags || []).map(tag => {
+    const button = makeElement("button", "chip-btn", "#" + tag);
+    button.onclick = () => {
+      byId("modal-close").click();
+      search.value = "#" + tag;
+      renderEntries();
+    };
+    return button;
+  }));
   const star = byId("favorite");
   star.textContent = entry.favorite ? t("★ Убрать из избранного", "★ Remove from favorites") : t("☆ В избранное", "☆ Add to favorites");
   star.onclick = async () => {
@@ -86,7 +108,7 @@ async function renderTrash() {
     const row = document.createElement("section");
     const title = document.createElement("div");
     title.textContent = work ? t("Работа «", "Project «") + work.name + "» (" + work.entries.length + ")" :
-      t("Цитата «", "Quote «") + (entry.title || entry.text).slice(0, 80) + "»";
+      (entry.url ? t("Цитата «", "Quote «") : t("Заметка «", "Note «")) + (entry.title || entry.text).slice(0, 80) + "»";
     row.append(title);
     for (const restore of [true, false]) {
       const button = document.createElement("button");
@@ -110,7 +132,7 @@ byId("tools-open").onclick = () => {
   const entries = state.sessions[state.activeSession].entries;
   const sources = new Set(entries.map(e => sourceUrl(e.url)).filter(Boolean));
   byId("stats").textContent = [
-    t("Цитаты", "Quotes") + " · " + entries.length,
+    t("Записи", "Entries") + " · " + entries.length,
     t("Источники", "Sources") + " · " + sources.size,
     t("Комментарии", "Comments") + " · " + entries.filter(e => e.comment?.trim()).length
   ].join("   /   ");

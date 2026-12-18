@@ -25,3 +25,22 @@ test("legacy ranges use complete words unless the quote was edited", () => {
   assert.equal(decodeURIComponent(ctx.navigationUrl({url,text})), "https://a.org/#:~:text=word0 word1 word2 word3 word4 word5,word14 word15 word16 word17 word18 word19");
   assert.equal(ctx.navigationUrl({url,text:"edited"}), url);
 });
+
+test("text and Markdown keep notes source-free and include quote pages", async () => {
+  const sandbox = vm.createContext({ Blob, t: ru => ru, document: { getElementById: () => ({}) } });
+  for (const file of ["background/source.js", "sidebar/tools.js", "sidebar/export.js"]) {
+    vm.runInContext(fs.readFileSync(require.resolve("../" + file), "utf8"), sandbox);
+  }
+  sandbox.saveExport = blob => blob.text();
+  const session = { name: "Study", entries: [
+    { text: "Idea", url: "", savedAt: 1 },
+    { text: "Quote", page: "12–14", pageTitle: "Book", url: base + ":~:text=Quote", savedAt: 1 }
+  ] };
+  for (const format of [sandbox.exportTxt, sandbox.exportMarkdown]) {
+    const output = await format(session);
+    assert.match(output, /Idea/);
+    assert.match(output, /с\. 12–14/);
+    assert.ok(output.includes(base));
+    assert.doesNotMatch(output, /undefined|:~:text=|\[\]\(\)|> Idea/);
+  }
+});

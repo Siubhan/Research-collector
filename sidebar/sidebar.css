@@ -437,3 +437,17 @@ body {
 }
 :lang(en) .sessions-list.no-match::after { content: "No projects found"; }
 :lang(en) #preview-comment::before { content: "Comment"; }
+#modal-entry [hidden] { display: none; }
+#note-new { color: var(--accent); font-weight: 600; }
+#preview-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+#preview-tags button { overflow-wrap: anywhere; max-width: 100%; }
+#modal-date { overflow-wrap: anywhere; }
+.entry-meta { flex-wrap: wrap; }
+#sections:not([hidden]) {
+  display: flex; gap: 5px; overflow-x: auto; padding-bottom: 6px;
+  flex: none; scrollbar-width: thin;
+}
+#sections button {
+  flex: none; max-width: 80%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#sections button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }

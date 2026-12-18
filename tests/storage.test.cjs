@@ -125,3 +125,19 @@ test("bulk move is atomic, undo returns each quote to its own pinned or unpinned
   assert.equal(restored.sessions[a].pinned, true);
   for (const key of [a, b]) assert.equal(restored.sessions[key].entries[0].id, sessions[key].entries[0].id);
 });
+
+test("notes, usage flags and page ranges survive export and import", async () => {
+  const send = start();
+  await send("ADD_ENTRY", { entry: { text: "Idea", section: "Ideas", url: "", pageTitle: "", tags: ["A"] } });
+  await send("ADD_ENTRY", { entry: { ...entry, page: "12–14" } });
+  const { sessions, activeSession } = await send("GET_SESSIONS");
+  const entryId = sessions[activeSession].entries[0].id;
+  await send("UPDATE_ENTRY", { entryId, fields: { used: true } });
+  const input = (await send("GET_SESSIONS")).sessions[activeSession];
+  await send("RESTORE_BACKUP", { input });
+  const copy = Object.values((await send("GET_SESSIONS")).sessions).find(s => s.id !== activeSession);
+  assert.equal(copy.entries[0].url, "");
+  assert.equal(copy.entries[0].section, "Ideas");
+  assert.equal(copy.entries[0].used, true);
+  assert.equal(copy.entries[1].page, "12–14");
+});

@@ -7,8 +7,10 @@ The interface follows Firefox's language (Russian or English, with English as fa
 
 1. Select text on a web page or a PDF with a text layer. Open the context menu and choose Research Collector.
 2. Save directly, add a comment or send a quote to a different project without switching. A check mark on the toolbar confirms a quick save. Repeated text in the same project prompts for confirmation.
-3. Open the sidebar, click the project name to search or pin a project, and use **All projects** to search across collections. Select multiple results to move them or export JSON.
+3. Open the sidebar, click the project name to search or pin a project, and use **All projects** to search across collections. Select multiple results to move them or export JSON, TXT or Markdown.
 4. Open a quote to read it, copy the text and source, or edit notes and tags. Web references use the saved title, URL and capture date. Verify bibliographic details against the original.
+
+Use **+ Note** to write without a source in the active project. In the editor, enter a section name or choose an existing one. Drag an entry onto a section above the list to move it. Empty sections disappear. For quotes, enter the page or range manually. In reading mode, click a tag to filter or mark an entry as used.
 
 In the sidebar, press `/` to search and `Esc` to close an editor or leave selection mode. Save edits or a new quote with Ctrl+Enter (Command+Enter on macOS). The gear opens theme settings.
 

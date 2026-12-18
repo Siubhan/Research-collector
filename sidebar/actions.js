@@ -12,7 +12,7 @@ function scopeEntries() {
 }
 
 function editorSnapshot() {
-  return JSON.stringify(["modal-title", "modal-text", "modal-comment", "tags"]
+  return JSON.stringify(["modal-title", "modal-text", "modal-comment", "tags", "page-number", "section-name"]
     .map(id => byId(id).value).concat(selectedEntryColor));
 }
 
@@ -69,7 +69,7 @@ function updateSelection(entries) {
   const visible = new Set(entries.map(entry => entry.id));
   for (const id of selected) if (!visible.has(id)) selected.delete(id);
   byId("quantity").textContent = selected.size;
-  byId("bulk-move").disabled = byId("bulk-export").disabled = !selected.size;
+  byId("bulk-move").disabled = byId("bulk-export").disabled = byId("bulk-txt").disabled = byId("bulk-md").disabled = !selected.size;
 }
 
 byId("select-mode").onclick = () => {
@@ -88,6 +88,12 @@ byId("global").onchange = () => {
   renderEntries();
 };
 byId("bulk-move").onclick = () => showMove([...selected], byId("global").checked ? null : state.activeSession);
+function exportSelection(format) {
+  const entries = getSortedFilteredEntries(search.value).filter(e => selected.has(e.id));
+  if (entries.length) format({ name: t("Выбранные записи", "Selected entries"), entries });
+}
+byId("bulk-txt").onclick = () => exportSelection(exportTxt);
+byId("bulk-md").onclick = () => exportSelection(exportMarkdown);
 byId("bulk-export").onclick = () => {
   const works = Object.values(state.sessions).map(work => ({
     ...work, entries: work.entries.filter(entry => selected.has(entry.id))

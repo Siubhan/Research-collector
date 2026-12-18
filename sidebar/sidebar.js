@@ -193,16 +193,63 @@ function renderColorFilter() {
 
 // ─── Entries render ───────────────────────────────────────────────────────────
 
+let sectionFilter = null;
+let draggedEntry = null;
+let sectionScope;
+
+function sectionNames(entries) {
+  return [...new Set(entries.map(e => e.section).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+}
+
+function renderSections() {
+  const scope = byId("global").checked ? null : state.activeSession;
+  const names = sectionNames(scopeEntries());
+  if (scope !== sectionScope || !names.length || (sectionFilter && !names.includes(sectionFilter))) sectionFilter = null;
+  sectionScope = scope;
+  const row = byId("sections");
+  row.hidden = !names.length;
+  row.replaceChildren();
+  if (!names.length) return;
+  for (const name of [null, ...names, ""]) {
+    const label = name === null ? t("Все разделы", "All sections") : name || t("Без раздела", "Unfiled");
+    const button = makeElement("button", "chip-btn", label, label);
+    button.setAttribute("aria-pressed", String(sectionFilter === name));
+    button.onclick = () => {
+      sectionFilter = name;
+      renderEntries();
+    };
+    if (name !== null) {
+      button.ondragover = event => {
+        if (draggedEntry) event.preventDefault();
+      };
+      button.ondrop = async event => {
+        if (!draggedEntry) return;
+        event.preventDefault();
+        const entryId = draggedEntry;
+        draggedEntry = null;
+        const result = await send({ type: "UPDATE_ENTRY", entryId, fields: { section: name } });
+        if (!result.ok) return notify(t("Не удалось сохранить", "Save failed"));
+        await loadAll();
+        notify(label);
+      };
+    }
+    row.append(button);
+  }
+}
+
 function getSortedFilteredEntries(query = "") {
   const session = state.sessions[state.activeSession];
   if (!session) return [];
 
   let entries = scopeEntries();
+  if (sectionFilter !== null) entries = entries.filter(e => (e.section || "") === sectionFilter);
 
   if (favoritesOnly) entries = entries.filter(e => e.favorite);
   // Фильтр по тексту
   const q = query.toLowerCase().trim();
-  if (q) {
+  if (q.startsWith("#") && q.length > 1) {
+    entries = entries.filter(e => (e.tags || []).some(tag => tag.toLowerCase() === q.slice(1)));
+  } else if (q) {
     entries = entries.filter(e =>
       e.text.toLowerCase().includes(q) ||
       (e.title || "").toLowerCase().includes(q) ||
@@ -238,6 +285,7 @@ function getSortedFilteredEntries(query = "") {
 }
 
 function renderEntries() {
+  renderSections();
   const query = search.value;
   const session = state.sessions[state.activeSession];
   const nameEl = document.getElementById("session-name");
@@ -248,7 +296,7 @@ function renderEntries() {
   const entries = getSortedFilteredEntries(query);
 
   updateSelection(entries);
-  const filtered = Boolean(query.trim() || activeColorFilter || favoritesOnly);
+  const filtered = Boolean(sectionFilter !== null || query.trim() || activeColorFilter || favoritesOnly);
   document.getElementById("search-summary").hidden = !filtered;
   document.getElementById("result-count").textContent =
     t(`Найдено ${entries.length} из ${scopeEntries().length}`, `${entries.length} of ${scopeEntries().length}`);
@@ -256,7 +304,7 @@ function renderEntries() {
   if (!entries.length) {
     const hint = filtered
       ? t("Совпадений нет. Измените запрос или сбросьте фильтры.", "No matches. Try another search or clear the filters.")
-      : t("Выделите текст на странице и нажмите правую кнопку мыши, чтобы сохранить первую цитату.", "Select text on a page and right-click to save your first quote.");
+      : t("Нажмите «+ Заметка» или сохраните выделенный текст через контекстное меню страницы.", "Click “+ Note” or right-click selected text on a page to save a quote.");
     list.replaceChildren(makeElement("p", "empty-state", hint));
     return;
   }
@@ -266,19 +314,28 @@ function renderEntries() {
     const accentColor = entry.color || entry.workColor || currentSessionColor;
     const card = document.createElement("div");
     card.className = "entry-card";
-    const sourceLabel = entry.pageTitle || shortUrl(entry.url) || "";
+    card.draggable = !selecting;
+    card.ondragstart = event => {
+      draggedEntry = entry.id;
+      event.dataTransfer.setData("application/x-research-collector-entry", entry.id);
+      event.dataTransfer.effectAllowed = "move";
+    };
+    card.ondragend = () => { draggedEntry = null; };
+    const sourceLabel = entry.url ? entry.pageTitle || shortUrl(entry.url) : t("Заметка", "Note");
     const bar = makeElement("div", "entry-accent-bar");
     bar.style.backgroundColor = accentColor;
     const meta = makeElement("div", "entry-meta");
-    meta.append(makeElement("span", "entry-source", sourceLabel));
-    if (entry.comment) meta.append(makeElement("span", "entry-comment-badge", t("заметка", "note")));
+    meta.append(makeElement("span", "entry-source", sourceLabel + pageLabel(entry)));
+    if (entry.section) meta.append(makeElement("span", "entry-source", entry.section));
+    if (entry.used) meta.append(makeElement("span", "entry-comment-badge", t("Использовано", "Used")));
+    if (entry.comment) meta.append(makeElement("span", "entry-comment-badge", t("комментарий", "comment")));
     if (byId("global").checked) card.append(makeElement("div", "work-label", entry.workName));
     card.append(bar, makeElement("button", "entry-delete-btn", "×", t("Удалить", "Delete")));
     if (entry.title) card.append(makeElement("div", "entry-title", entry.title));
     card.append(makeElement("div", "entry-text", (entry.favorite ? "★ " : "") + entry.text), meta);
     card.querySelector(".entry-delete-btn").addEventListener("click", async e => {
       e.stopPropagation();
-      if (!await confirmDelete(t("Удалить цитату вместе с комментарием?", "Delete this quote and its comment?"))) return;
+      if (!await confirmDelete(t("Удалить запись вместе с комментарием?", "Delete this entry and its comment?"))) return;
       if (!await removeEntry(entry.id)) return;
       await loadAll();
     });
@@ -312,7 +369,24 @@ function setEntryEditing(editing) {
   if (editing) document.getElementById("modal-title").focus();
 }
 
+byId("note-new").onclick = () => {
+  openEntryModal({ workId: state.activeSession, text: "", url: "" });
+  setEntryEditing(true);
+  byId("modal-text").focus();
+};
+
 function openEntryModal(entry) {
+  byId("entry-heading").textContent = entry.url ? t("Цитата", "Quote") : t("Заметка", "Note");
+  editButton.hidden = !entry.id;
+  byId("section-name").value = entry.id ? entry.section || "" : sectionFilter || "";
+  const names = sectionNames(state.sessions[entry.workId]?.entries || []);
+  byId("section-list").replaceChildren(...names.map(name => new Option(name, name)));
+  byId("page-number").value = entry.page || "";
+  byId("source-label").textContent = t("Источник", "Source") + pageLabel(entry);
+  for (const id of ["page-number", "page-label", "source-label", "modal-url", "copy-ref"]) {
+    byId(id).hidden = !entry.url;
+  }
+  byId("modal-comment").placeholder = t("Добавьте комментарий…", "Add a comment…");
   document.getElementById("preview-title").textContent = entry.title || "";
   const quote = document.getElementById("preview-text");
   quote.textContent = entry.text;
@@ -337,7 +411,7 @@ function openEntryModal(entry) {
   if (/^(https?|file):/i.test(entry.url)) urlEl.href = navigationUrl(entry);
   document.getElementById("modal-comment").value = entry.comment || "";
   document.getElementById("modal-date").textContent =
-    entry.savedAt ? new Date(entry.savedAt).toLocaleString("ru") : "";
+    entry.savedAt ? new Date(entry.savedAt).toLocaleString("ru") : state.sessions[currentWork]?.name || "";
 
   updateEntrySwatches();
   entryModal.classList.remove("hidden");
@@ -365,17 +439,36 @@ document.getElementById("modal-close").addEventListener("click", () => {
 });
 
 document.getElementById("modal-save").addEventListener("click", async () => {
-  const saved = await send({
-    type: "UPDATE_ENTRY",
-    entryId: currentEntryId,
-    fields: {
+  const fields = {
       title:   document.getElementById("modal-title").value.trim(),
       text:    document.getElementById("modal-text").value.trim(),
       comment: document.getElementById("modal-comment").value.trim(),
       tags: [...new Set(document.getElementById("tags").value.split(",").map(tag => tag.trim()).filter(Boolean))],
-      color:   selectedEntryColor
+      section: byId("section-name").value.trim(),
+      page: byId("page-number").value.trim(),
+      color: selectedEntryColor
+  };
+  if (!fields.text) {
+    byId("modal-text").focus();
+    return notify(t("Введите текст записи", "Enter some text"));
+  }
+  const creating = !currentEntryId;
+  const message = creating
+    ? { type: "ADD_ENTRY", sessionId: currentWork, entry: { ...fields, url: "", pageTitle: "" } }
+    : { type: "UPDATE_ENTRY", entryId: currentEntryId, fields };
+  const button = byId("modal-save");
+  button.disabled = true;
+  let saved;
+  try {
+    saved = await send(message);
+    if (saved.duplicate) {
+      if (!confirm(t("Такой текст уже есть. Сохранить ещё раз?", "This text already exists. Save again?"))) return;
+      saved = await send({ ...message, allowDuplicate: true });
     }
-  });
+  } finally {
+    button.disabled = false;
+  }
+  if (creating && saved.ok) notify(t("Заметка сохранена", "Note saved"));
   if (!saved.ok) return notify(t("Не удалось сохранить", "Save failed"));
   setEntryEditing(false);
   document.getElementById("modal-entry").classList.add("hidden");
@@ -383,7 +476,7 @@ document.getElementById("modal-save").addEventListener("click", async () => {
 });
 
 document.getElementById("modal-delete").addEventListener("click", async () => {
-  if (!await confirmDelete(t("Удалить цитату вместе с комментарием?", "Delete this quote and its comment?"))) return;
+  if (!await confirmDelete(t("Удалить запись вместе с комментарием?", "Delete this entry and its comment?"))) return;
   if (!await removeEntry(currentEntryId)) return;
   document.getElementById("modal-entry").classList.add("hidden");
   await loadAll();
@@ -476,6 +569,7 @@ document.getElementById("btn-new-session").addEventListener("click", () => openS
 const search = document.getElementById("search");
 search.addEventListener("input", renderEntries);
 document.getElementById("reset-filters").addEventListener("click", () => {
+  sectionFilter = null;
   search.value = "";
   setFavorites(false);
   activeColorFilter = "";
