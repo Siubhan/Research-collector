@@ -66,7 +66,9 @@ test("trash restores a quote and purges a work", async () => {
   await send("DELETE_ENTRY", { entryId: id });
   assert.equal((await send("GET_TRASH"))[0].entry.id, id);
   await send("CHANGE_TRASH", { id, restore: true });
+  assert.equal((await send("GET_SESSIONS")).trashCount, 0);
   await send("DELETE_SESSION", { sessionId: activeSession });
+  assert.equal((await send("GET_SESSIONS")).trashCount, 1);
   assert.equal((await send("GET_TRASH"))[0].work.entries[0].id, id);
   await send("CHANGE_TRASH", { id: activeSession, restore: false });
   assert.equal((await send("GET_TRASH")).length, 0);
@@ -122,4 +124,36 @@ test("bulk move is atomic, undo returns each quote to its own pinned or unpinned
   const restored = await send("GET_SESSIONS");
   assert.equal(restored.sessions[a].pinned, true);
   for (const key of [a, b]) assert.equal(restored.sessions[key].entries[0].id, sessions[key].entries[0].id);
+});
+
+test("notes, usage flags and page ranges survive export and import", async () => {
+  const send = start();
+  await send("ADD_ENTRY", { entry: { text: "Idea", section: "Ideas", url: "", pageTitle: "", tags: ["A"] } });
+  await send("ADD_ENTRY", { entry: { ...entry, page: "12–14" } });
+  const { sessions, activeSession } = await send("GET_SESSIONS");
+  const entryId = sessions[activeSession].entries[0].id;
+  await send("UPDATE_ENTRY", { entryId, fields: { used: true } });
+  const input = (await send("GET_SESSIONS")).sessions[activeSession];
+  await send("RESTORE_BACKUP", { input });
+  const copy = Object.values((await send("GET_SESSIONS")).sessions).find(s => s.id !== activeSession);
+  assert.equal(copy.entries[0].url, "");
+  assert.equal(copy.entries[0].section, "Ideas");
+  assert.equal(copy.entries[0].used, true);
+  assert.equal(copy.entries[1].page, "12–14");
+});
+
+test("source edits are shared within the project and survive backup", async () => {
+  const send = start();
+  for (const text of ["first", "second"]) {
+    await send("ADD_ENTRY", { entry: { text, url: entry.url + "/#:~:text=" + text } });
+  }
+  const { sessions, activeSession } = await send("GET_SESSIONS");
+  const bibliography = { author: "A", title: "Study", year: "2026", publisher: "Press" };
+  await send("UPDATE_ENTRY", { entryId: sessions[activeSession].entries[0].id, fields: { bibliography } });
+  await send("ADD_ENTRY", { entry: { text: "third", url: entry.url + "/#chapter" } });
+  const input = (await send("GET_SESSIONS")).sessions[activeSession];
+  await send("RESTORE_BACKUP", { input });
+  const works = Object.values((await send("GET_SESSIONS")).sessions);
+  assert.equal(works.length, 2);
+  assert.ok(works.every(w => w.entries.length === 3 && w.entries.every(e => e.bibliography.author === "A")));
 });

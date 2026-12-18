@@ -13,8 +13,10 @@
     <header class="header">
       <img class="logo-img" alt="" src="../icons/icon-48.png" />
       <h1>Research Collector</h1>
+      <button class="chip-btn" id="library-open" title="Открыть в новой вкладке">Библиотека ↗</button>
       <button id="options" class="icon-btn" title="Настройки">⚙</button>
       <button class="chip-btn" id="tools-open">Данные</button>
+      <button class="chip-btn" id="trash-open"><span>Корзина</span><span id="trash-count"></span></button>
     </header>
 
     <!-- Сессии -->
@@ -37,9 +39,11 @@
     <section class="entries-panel">
       <div class="panel-row">
         <h2 class="panel-title">
-          Цитаты
+          Записи
         </h2>
         <div class="export-row">
+          <button id="references-open" class="chip-btn">Источники</button>
+          <button id="btn-export-docx" class="chip-btn">Word</button>
           <button id="btn-export-json" class="chip-btn">JSON</button>
           <button id="btn-export-txt" class="chip-btn">TXT</button>
           <button id="btn-export-md" class="chip-btn">MD</button>
@@ -49,16 +53,20 @@
       <!-- Поиск + сортировка -->
       <div class="scope">
         <label><input id="global" type="checkbox" /> Все работы</label>
+        <button id="note-new" class="chip-btn">+ Заметка</button>
         <button id="select-mode" class="chip-btn">Выбрать</button>
       </div>
       <div id="bulk" hidden>
         <button id="select-all" class="chip-btn">Все</button>
         <button id="bulk-move" class="chip-btn">Перенести…</button>
         <button id="bulk-export" class="chip-btn">JSON</button>
+        <button id="bulk-txt" class="chip-btn">TXT</button>
+        <button id="bulk-docx" class="chip-btn">Word</button>
+        <button id="bulk-md" class="chip-btn">MD</button>
         <span id="quantity"></span>
       </div>
       <div class="search-row">
-        <input id="search" type="search" placeholder="Поиск по цитатам…" aria-label="Поиск по тексту, заметкам и источникам" />
+        <input id="search" type="search" placeholder="Поиск по записям…" aria-label="Поиск по тексту, заметкам и источникам" />
         <button id="favorites" class="chip-btn" aria-pressed="false" title="Только избранные" aria-label="Только избранные">☆</button>
         <select id="sort-select" aria-label="Сортировка цитат" class="sort-select">
           <option value="date-desc">Новые</option>
@@ -75,17 +83,24 @@
       </div>
       <div id="color-filter" class="color-filter"></div>
 
+      <div id="sections" hidden></div>
       <div id="entries-list" class="entries-list">
       </div>
     </section>
 
   </div>
 
+  <aside id="reader-hint">
+    <img src="../icons/icon-96.png" width="72" alt="" />
+    <h2>Выберите запись</h2>
+    <p>Откройте запись слева или создайте заметку.</p>
+  </aside>
+
   <!-- ── Модальное окно: просмотр/редактирование цитаты ── -->
   <div id="modal-entry" class="modal hidden">
     <div class="modal-box">
       <div class="modal-header">
-        <h3>Цитата</h3>
+        <h3 id="entry-heading"></h3>
         <button id="modal-edit" class="chip-btn">Редактировать</button>
         <button id="modal-close" class="icon-btn">✕</button>
       </div>
@@ -95,6 +110,7 @@
           <p id="preview-text"></p>
           <p id="preview-comment"></p>
           <p id="preview-tags"></p>
+          <label><input type="checkbox" id="used" /> Использовано в работе</label>
           <button id="favorite" class="chip-btn"></button>
           <button id="copy-quote" class="btn-secondary">Копировать с источником</button>
           <button id="copy-ref" class="btn-secondary">Копировать ссылку по ГОСТ</button>
@@ -120,16 +136,35 @@
             <button class="color-swatch" data-color="#f7a06a" style="background:#f7a06a"></button>
           </div>
 
+          <label for="section-name" class="field-label">Раздел</label>
+          <input id="section-name" class="modal-input" list="section-list" maxlength="80" placeholder="Например, Глава 1" />
+          <datalist id="section-list"></datalist>
+          <details id="publication">
+            <summary>Данные источника</summary>
+            <p>Изменения применятся ко всем цитатам этого источника в работе.</p>
+            <label for="pub-title">Название источника</label>
+            <input id="pub-title" class="modal-input" />
+            <label for="pub-author">Автор</label>
+            <input id="pub-author" class="modal-input" />
+            <label for="pub-publisher">Издательство или сайт</label>
+            <input id="pub-publisher" class="modal-input" />
+            <label for="pub-year">Год издания</label>
+            <input id="pub-year" class="modal-input" />
+          </details>
+          <label for="page-number" class="field-label" id="page-label">Страница</label>
+          <input id="page-number" class="modal-input" maxlength="32" />
           <label class="field-label">Комментарий</label>
           <textarea id="modal-comment" class="modal-textarea modal-comment" rows="3" placeholder="Добавьте заметку к цитате…"></textarea>
           <label for="tags" class="field-label">Теги через запятую</label>
           <input id="tags" class="modal-input" placeholder="Теория, глава 2" />
         </div>
-        <label class="field-label">Источник</label>
+        <label class="field-label" id="source-label">Источник</label>
         <a id="modal-url" class="modal-url" href="#" target="_blank"></a>
       </div>
       <div class="modal-footer">
-        <span id="modal-date" class="modal-date"></span>
+        <div class="entry-info"><span id="modal-date" class="modal-date"></span>
+          <span id="text-stats"></span>
+        </div>
         <div class="modal-actions">
           <button id="modal-save" class="btn-primary">Сохранить</button>
           <button id="btn-move" class="btn-secondary">Перенести…</button>
@@ -188,7 +223,7 @@
   <dialog id="confirm-delete" aria-labelledby="delete-question">
     <form method="dialog">
       <h3 id="delete-question"></h3>
-      <p>Объект можно будет восстановить из корзины в разделе «Данные».</p>
+      <p>Объект можно будет восстановить через кнопку «Корзина».</p>
       <div>
         <button value="cancel" class="btn-secondary" autofocus>Отмена</button>
         <button value="delete" class="btn-danger">Удалить</button>
@@ -207,7 +242,11 @@
     <button class="btn-secondary" id="import">Импортировать JSON</button>
     <input type="file" id="backup-file" accept=".json,application/json" hidden />
     <p id="data-status" role="status"></p>
-    <h3>Корзина</h3>
+  </dialog>
+  <dialog id="trash-dialog" aria-labelledby="trash-title">
+    <form method="dialog"><button class="icon-btn" aria-label="Закрыть">✕</button></form>
+    <h3 id="trash-title">Корзина</h3>
+    <p id="trash-status" role="status"></p>
     <p>Если исходная работа удалена, цитата вернётся в активную работу.</p>
     <div id="trash"></div>
   </dialog>
@@ -215,16 +254,28 @@
     <span id="notice-text"></span>
     <button id="undo" class="chip-btn">Отменить</button>
   </div>
+  <dialog id="references" aria-labelledby="refs-title">
+    <form method="dialog"><button class="icon-btn" aria-label="Закрыть">✕</button></form>
+    <h3 id="refs-title">Список литературы</h3>
+    <p id="refs-name"></p>
+    <p>Шаблон по ГОСТ для электронных источников. Проверьте данные перед сдачей.</p>
+    <div id="refs-list"></div>
+    <button class="btn-primary" id="refs-copy">Копировать список</button>
+    <span id="refs-status" role="status"></span>
+  </dialog>
   <dialog id="welcome">
     <h3>Research Collector</h3>
     <p>Выделите текст на странице и откройте контекстное меню. Выберите сохранение цитаты или сохранение с комментарием.</p>
-    <p>Нажмите название работы, чтобы переключиться. В разделе «Данные» доступны статистика, резервная копия и корзина.</p>
+    <p>Нажмите название работы, чтобы переключиться. В разделе «Данные» доступны статистика и резервная копия. Удалённые записи ищите в «Корзине».</p>
     <form method="dialog"><button class="btn-primary">Начать</button></form>
   </dialog>
   <script src="../locale.js"></script>
+  <script src="../background/source.js"></script>
   <script src="../ui.js"></script>
   <script src="tools.js"></script>
   <script src="actions.js"></script>
+  <script src="export.js"></script>
+  <script src="word.js"></script>
   <script src="sidebar.js"></script>
 </body>
 </html>

@@ -40,7 +40,7 @@ const labels = {
   "Название": "Name",
   "Диплом — глава 2": "Thesis — chapter 2",
   "Отмена": "Cancel",
-  "Объект можно будет восстановить из корзины в разделе «Данные».": "You can restore this item from the trash under Data.",
+  "Объект можно будет восстановить через кнопку «Корзина».": "You can restore this item using the Trash button.",
   "Управление данными": "Manage data",
   "Закрыть": "Close",
   "Статистика работы": "Project statistics",
@@ -53,7 +53,7 @@ const labels = {
   "Если исходная работа удалена, цитата вернётся в активную работу.": "If the original project was deleted, the quote will return to the active project.",
   "Отменить": "Undo",
   "Выделите текст на странице и откройте контекстное меню. Выберите сохранение цитаты или сохранение с комментарием.": "Select text on a page and right-click to save a quote with or without a comment.",
-  "Нажмите название работы, чтобы переключиться. В разделе «Данные» доступны статистика, резервная копия и корзина.": "Click the project name to switch projects. Open Data for statistics, backups and trash.",
+  "Нажмите название работы, чтобы переключиться. В разделе «Данные» доступны статистика и резервная копия. Удалённые записи ищите в «Корзине».": "Click the project name to switch projects. Open Data for statistics and backups. Open Trash to restore deleted items.",
   "Начать": "Get started",
   "Сохранить в": "Save to",
   "Вставьте цитату…": "Paste a quote…",
@@ -61,12 +61,42 @@ const labels = {
   "Комментарий (необязательно)": "Comment (optional)",
   "Сохранить цитату": "Save quote",
   "Открыть боковую панель": "Open sidebar",
+  "Записи": "Entries",
+  "Раздел": "Section",
+  "Например, Глава 1": "For example, Chapter 1",
+  "Источники": "Sources",
+  "Данные источника": "Source details",
+  "Изменения применятся ко всем цитатам этого источника в работе.": "Changes apply to all quotes from this source in this project.",
+  "Название источника": "Source title",
+  "Автор": "Author",
+  "Издательство или сайт": "Publisher or website",
+  "Год издания": "Publication year",
+  "Список литературы": "References",
+  "Копировать список": "Copy references",
+  "Шаблон по ГОСТ для электронных источников. Проверьте данные перед сдачей.": "GOST template for electronic sources. Verify details before submission.",
+  "Страница": "Page",
+  "Поиск по записям…": "Search entries…",
+  "+ Заметка": "+ Note",
+  "Использовано в работе": "Used in project",
+  "Библиотека ↗": "Library ↗",
+  "Библиотека во вкладке ↗": "Open library in a tab ↗",
+  "Открыть в новой вкладке": "Open in a new tab",
+  "Выберите запись": "Select an entry",
+  "Откройте запись слева или создайте заметку.": "Open an entry on the left or create a note.",
+  "Вид списка": "List view",
+  "Подробный": "Detailed",
+  "Компактный": "Compact",
+  "Размер текста записей": "Entry text size",
+  "Мелкий": "Small",
+  "Обычный": "Default",
+  "Крупный": "Large",
+  "Очень крупный": "Extra large",
   "Тема": "Theme",
   "Системная": "System",
   "Светлая": "Light",
   "Тёмная": "Dark",
   "Горячие клавиши": "Keyboard shortcuts",
-  "Поиск в боковой панели": "Search in the sidebar",
+  "Поиск в библиотеке": "Search in the library",
   "Закрыть окно или завершить выделение": "Close dialog or end selection"
 };
 
@@ -86,19 +116,26 @@ if (!isRussian) {
   }
 }
 
-const themePicker = document.getElementById("theme");
-function applyTheme(theme = "auto") {
-  document.documentElement.dataset.theme = theme;
-  if (themePicker) themePicker.value = theme;
+const appearance = { theme: "auto", density: "regular", textSize: "normal" };
+function applyPreference(key, value = appearance[key]) {
+  document.documentElement.dataset[key] = value;
+  const picker = document.getElementById(key);
+  if (picker) picker.value = value;
 }
-if (themePicker) themePicker.onchange = () => browser.storage.local.set({ theme: themePicker.value });
+for (const key of Object.keys(appearance)) {
+  const picker = document.getElementById(key);
+  if (picker) picker.onchange = () => browser.storage.local.set({ [key]: picker.value });
+}
 browser.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && changes.theme) applyTheme(changes.theme.newValue);
+  if (area !== "local") return;
+  for (const key of Object.keys(appearance)) {
+    if (changes[key]) applyPreference(key, changes[key].newValue);
+  }
 });
-browser.storage.local.get(["theme", "welcomed"]).then(({ theme, welcomed }) => {
-  applyTheme(theme);
+browser.storage.local.get([...Object.keys(appearance), "welcomed"]).then(settings => {
+  for (const key of Object.keys(appearance)) applyPreference(key, settings[key]);
   const welcome = document.getElementById("welcome");
-  if (welcome && !welcomed) {
+  if (welcome && !settings.welcomed) {
     welcome.showModal();
     welcome.onclose = () => browser.storage.local.set({ welcomed: true });
   }

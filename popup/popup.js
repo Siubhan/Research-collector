@@ -66,10 +66,35 @@ async function init() {
   document.addEventListener("keydown", e => {
     if ((e.ctrlKey || e.metaKey) && e.key === "Enter") btn.click();
   });
-  document.getElementById("btn-sidebar").onclick = () => {
-    browser.sidebarAction.open();
-    window.close();
+  const open = document.getElementById("btn-sidebar");
+  const useSidebar = browser.runtime.getManifest().manifest_version === 2 && browser.sidebarAction;
+  if (!useSidebar) open.textContent = t("Библиотека в отдельном окне", "Open library in a window");
+  open.onclick = async () => {
+    try {
+      if (useSidebar) await browser.sidebarAction.open();
+      else await openLibrary();
+      window.close();
+    } catch {
+      status.textContent = t("Не удалось открыть библиотеку", "Could not open the library");
+    }
   };
+}
+
+async function openLibrary() {
+  const url = browser.runtime.getURL("sidebar/sidebar.html");
+  if (browser.runtime.getContexts) {
+    const contexts = await browser.runtime.getContexts({ documentUrls: [url] });
+    const existing = contexts.find(context => context.windowId >= 0);
+    if (existing) {
+      try {
+        await browser.windows.update(existing.windowId, { focused: true });
+        return;
+      } catch {
+        // The window may have closed while its context was being resolved.
+      }
+    }
+  }
+  await browser.windows.create({ type: "popup", url, width: 460, height: 760 });
 }
 
 init();

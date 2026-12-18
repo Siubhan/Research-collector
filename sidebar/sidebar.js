@@ -57,6 +57,17 @@ let currentSort = "date-desc";
 async function loadAll() {
   const res = await send({ type: "GET_SESSIONS" });
   state = res;
+  if (reading()) {
+    const fresh = scopeEntries().find(entry => entry.id === currentEntryId);
+    if (!fresh) entryModal.classList.add("hidden");
+    else if (isSplit()) {
+      const body = entryModal.querySelector(".modal-body");
+      const scroll = body.scrollTop;
+      openEntryModal(fresh);
+      body.scrollTop = scroll;
+    }
+  }
+  byId("trash-count").textContent = res.trashCount ? " (" + res.trashCount + ")" : "";
   renderSessions();
   renderColorFilter();
   renderEntries();
@@ -192,21 +203,69 @@ function renderColorFilter() {
 
 // ─── Entries render ───────────────────────────────────────────────────────────
 
+let sectionFilter = null;
+let draggedEntry = null;
+let sectionScope;
+
+function sectionNames(entries) {
+  return [...new Set(entries.map(e => e.section).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+}
+
+function renderSections() {
+  const scope = byId("global").checked ? null : state.activeSession;
+  const names = sectionNames(scopeEntries());
+  if (scope !== sectionScope || !names.length || (sectionFilter && !names.includes(sectionFilter))) sectionFilter = null;
+  sectionScope = scope;
+  const row = byId("sections");
+  row.hidden = !names.length;
+  row.replaceChildren();
+  if (!names.length) return;
+  for (const name of [null, ...names, ""]) {
+    const label = name === null ? t("Все разделы", "All sections") : name || t("Без раздела", "Unfiled");
+    const button = makeElement("button", "chip-btn", label, label);
+    button.setAttribute("aria-pressed", String(sectionFilter === name));
+    button.onclick = () => {
+      sectionFilter = name;
+      renderEntries();
+    };
+    if (name !== null) {
+      button.ondragover = event => {
+        if (draggedEntry) event.preventDefault();
+      };
+      button.ondrop = async event => {
+        if (!draggedEntry) return;
+        event.preventDefault();
+        const entryId = draggedEntry;
+        draggedEntry = null;
+        const result = await send({ type: "UPDATE_ENTRY", entryId, fields: { section: name } });
+        if (!result.ok) return notify(t("Не удалось сохранить", "Save failed"));
+        await loadAll();
+        notify(label);
+      };
+    }
+    row.append(button);
+  }
+}
+
 function getSortedFilteredEntries(query = "") {
   const session = state.sessions[state.activeSession];
   if (!session) return [];
 
   let entries = scopeEntries();
+  if (sectionFilter !== null) entries = entries.filter(e => (e.section || "") === sectionFilter);
 
   if (favoritesOnly) entries = entries.filter(e => e.favorite);
   // Фильтр по тексту
   const q = query.toLowerCase().trim();
-  if (q) {
+  if (q.startsWith("#") && q.length > 1) {
+    entries = entries.filter(e => (e.tags || []).some(tag => tag.toLowerCase() === q.slice(1)));
+  } else if (q) {
     entries = entries.filter(e =>
       e.text.toLowerCase().includes(q) ||
       (e.title || "").toLowerCase().includes(q) ||
       (e.tags || []).some(tag => tag.toLowerCase().includes(q.replace(/^#/, ""))) ||
       (e.url || "").toLowerCase().includes(q) ||
+      Object.values(e.bibliography || {}).some(value => value.toLowerCase().includes(q)) ||
       (e.pageTitle || "").toLowerCase().includes(q) ||
       (e.comment || "").toLowerCase().includes(q)
     );
@@ -226,7 +285,7 @@ function getSortedFilteredEntries(query = "") {
       entries.sort((a, b) => b.savedAt - a.savedAt);
       break;
     case "source":
-      entries.sort((a, b) => (a.pageTitle || a.url || "").localeCompare(b.pageTitle || b.url || ""));
+      entries.sort((a, b) => publicationUrl(a).localeCompare(publicationUrl(b)));
       break;
     case "color":
       entries.sort((a, b) => (a.color || "").localeCompare(b.color || ""));
@@ -237,6 +296,7 @@ function getSortedFilteredEntries(query = "") {
 }
 
 function renderEntries() {
+  renderSections();
   const query = search.value;
   const session = state.sessions[state.activeSession];
   const nameEl = document.getElementById("session-name");
@@ -246,8 +306,11 @@ function renderEntries() {
   const list = document.getElementById("entries-list");
   const entries = getSortedFilteredEntries(query);
 
+  if (isSplit() && reading() && (selecting || !entries.some(entry => entry.id === currentEntryId))) {
+    entryModal.classList.add("hidden");
+  }
   updateSelection(entries);
-  const filtered = Boolean(query.trim() || activeColorFilter || favoritesOnly);
+  const filtered = Boolean(sectionFilter !== null || query.trim() || activeColorFilter || favoritesOnly);
   document.getElementById("search-summary").hidden = !filtered;
   document.getElementById("result-count").textContent =
     t(`Найдено ${entries.length} из ${scopeEntries().length}`, `${entries.length} of ${scopeEntries().length}`);
@@ -255,29 +318,55 @@ function renderEntries() {
   if (!entries.length) {
     const hint = filtered
       ? t("Совпадений нет. Измените запрос или сбросьте фильтры.", "No matches. Try another search or clear the filters.")
-      : t("Выделите текст на странице и нажмите правую кнопку мыши, чтобы сохранить первую цитату.", "Select text on a page and right-click to save your first quote.");
+      : t("Нажмите «+ Заметка» или сохраните выделенный текст через контекстное меню страницы.", "Click “+ Note” or right-click selected text on a page to save a quote.");
     list.replaceChildren(makeElement("p", "empty-state", hint));
     return;
   }
 
   list.innerHTML = "";
+  let previousSource;
   entries.forEach(entry => {
+    const key = publicationUrl(entry);
+    if (currentSort === "source" && key !== previousSource) {
+      list.append(makeElement("h3", "source-group", key ? sourceTitle(entry) : t("Заметки", "Notes")));
+      previousSource = key;
+    }
     const accentColor = entry.color || entry.workColor || currentSessionColor;
     const card = document.createElement("div");
     card.className = "entry-card";
-    const sourceLabel = entry.pageTitle || shortUrl(entry.url) || "";
+    card.dataset.id = entry.id;
+    if (reading() && entry.id === currentEntryId) card.setAttribute("aria-current", "true");
+    if (!selecting) {
+      card.tabIndex = 0;
+      card.onkeydown = event => {
+        if (event.target === card && ["Enter", " "].includes(event.key)) {
+          event.preventDefault();
+          card.click();
+        }
+      };
+    }
+    card.draggable = !selecting;
+    card.ondragstart = event => {
+      draggedEntry = entry.id;
+      event.dataTransfer.setData("application/x-research-collector-entry", entry.id);
+      event.dataTransfer.effectAllowed = "move";
+    };
+    card.ondragend = () => { draggedEntry = null; };
+    const sourceLabel = entry.url ? sourceTitle(entry) : t("Заметка", "Note");
     const bar = makeElement("div", "entry-accent-bar");
     bar.style.backgroundColor = accentColor;
     const meta = makeElement("div", "entry-meta");
-    meta.append(makeElement("span", "entry-source", sourceLabel));
-    if (entry.comment) meta.append(makeElement("span", "entry-comment-badge", t("заметка", "note")));
+    meta.append(makeElement("span", "entry-source", sourceLabel + pageLabel(entry)));
+    if (entry.section) meta.append(makeElement("span", "entry-source", entry.section));
+    if (entry.used) meta.append(makeElement("span", "entry-comment-badge", t("Использовано", "Used")));
+    if (entry.comment) meta.append(makeElement("span", "entry-comment-badge", t("комментарий", "comment")));
     if (byId("global").checked) card.append(makeElement("div", "work-label", entry.workName));
     card.append(bar, makeElement("button", "entry-delete-btn", "×", t("Удалить", "Delete")));
     if (entry.title) card.append(makeElement("div", "entry-title", entry.title));
     card.append(makeElement("div", "entry-text", (entry.favorite ? "★ " : "") + entry.text), meta);
     card.querySelector(".entry-delete-btn").addEventListener("click", async e => {
       e.stopPropagation();
-      if (!await confirmDelete(t("Удалить цитату вместе с комментарием?", "Delete this quote and its comment?"))) return;
+      if (!await confirmDelete(t("Удалить запись вместе с комментарием?", "Delete this entry and its comment?"))) return;
       if (!await removeEntry(entry.id)) return;
       await loadAll();
     });
@@ -301,17 +390,71 @@ function renderEntries() {
 // ─── Entry modal ──────────────────────────────────────────────────────────────
 
 const entryModal = document.getElementById("modal-entry");
+const libraryTab = new URLSearchParams(location.search).has("library");
+const wideScreen = matchMedia("(min-width: 840px)");
+document.body.classList.toggle("library", libraryTab);
+byId("library-open").hidden = libraryTab;
+byId("library-open").onclick = () => browser.tabs.create({
+  url: browser.runtime.getURL("sidebar/sidebar.html?library")
+});
+
+function isSplit() {
+  return libraryTab && wideScreen.matches;
+}
+
+function reading() {
+  return !entryModal.classList.contains("hidden") && !entryModal.classList.contains("editing");
+}
+
+function updateTextStats() {
+  const text = byId("modal-text").value;
+  const words = text.match(/[\p{L}\p{N}]+(?:[-’'][\p{L}\p{N}]+)*/gu)?.length || 0;
+  const chars = Array.from(text).length;
+  byId("text-stats").textContent = t(`Слов ${words} · Знаков ${chars}`, `Words ${words} · Characters ${chars}`);
+}
+byId("modal-text").addEventListener("input", updateTextStats);
+
 const editButton = document.getElementById("modal-edit");
 
 function setEntryEditing(editing) {
   entryModal.classList.toggle("editing", editing);
+  document.querySelector(".app").inert = editing;
   if (editing) originalFields = editorSnapshot();
   editButton.textContent = editing ? t("Отмена", "Cancel") : t("Редактировать", "Edit");
   entryModal.querySelector(".modal-body").scrollTop = 0;
   if (editing) document.getElementById("modal-title").focus();
 }
 
+byId("note-new").onclick = () => {
+  openEntryModal({ workId: state.activeSession, text: "", url: "" });
+  setEntryEditing(true);
+  byId("modal-text").focus();
+};
+
+const publicationFields = ["title", "author", "publisher", "year"];
+let initialPublication;
+function readPublication() {
+  return Object.fromEntries(publicationFields.map(key => [key, byId("pub-" + key).value.trim()]));
+}
+
 function openEntryModal(entry) {
+  byId("entry-heading").textContent = entry.url ? t("Цитата", "Quote") : t("Заметка", "Note");
+  editButton.hidden = !entry.id;
+  byId("section-name").value = entry.id ? entry.section || "" : sectionFilter || "";
+  const names = sectionNames(state.sessions[entry.workId]?.entries || []);
+  byId("section-list").replaceChildren(...names.map(name => new Option(name, name)));
+  byId("page-number").value = entry.page || "";
+  byId("publication").hidden = !entry.url;
+  byId("publication").open = false;
+  for (const key of publicationFields) {
+    byId("pub-" + key).value = entry.bibliography?.[key] || (key === "title" ? entry.pageTitle || "" : "");
+  }
+  initialPublication = JSON.stringify(readPublication());
+  byId("source-label").textContent = (entry.url ? sourceTitle(entry) : "") + pageLabel(entry);
+  for (const id of ["page-number", "page-label", "source-label", "modal-url", "copy-ref"]) {
+    byId(id).hidden = !entry.url;
+  }
+  byId("modal-comment").placeholder = t("Добавьте комментарий…", "Add a comment…");
   document.getElementById("preview-title").textContent = entry.title || "";
   const quote = document.getElementById("preview-text");
   quote.textContent = entry.text;
@@ -331,14 +474,19 @@ function openEntryModal(entry) {
   document.getElementById("modal-title").value = entry.title || "";
   document.getElementById("modal-text").value = entry.text;
   const urlEl = document.getElementById("modal-url");
-  urlEl.textContent = entry.url || "";
+  urlEl.textContent = sourceUrl(entry.url);
   urlEl.removeAttribute("href");
-  if (/^(https?|file):/i.test(entry.url)) urlEl.href = entry.url;
+  if (/^(https?|file):/i.test(entry.url)) urlEl.href = navigationUrl(entry);
   document.getElementById("modal-comment").value = entry.comment || "";
   document.getElementById("modal-date").textContent =
-    entry.savedAt ? new Date(entry.savedAt).toLocaleString("ru") : "";
+    entry.savedAt ? new Date(entry.savedAt).toLocaleString("ru") : state.sessions[currentWork]?.name || "";
 
   updateEntrySwatches();
+  updateTextStats();
+  for (const card of document.querySelectorAll(".entry-card")) {
+    if (card.dataset.id === entry.id) card.setAttribute("aria-current", "true");
+    else card.removeAttribute("aria-current");
+  }
   entryModal.classList.remove("hidden");
   setEntryEditing(false);
 }
@@ -364,25 +512,47 @@ document.getElementById("modal-close").addEventListener("click", () => {
 });
 
 document.getElementById("modal-save").addEventListener("click", async () => {
-  const saved = await send({
-    type: "UPDATE_ENTRY",
-    entryId: currentEntryId,
-    fields: {
+  const fields = {
       title:   document.getElementById("modal-title").value.trim(),
       text:    document.getElementById("modal-text").value.trim(),
       comment: document.getElementById("modal-comment").value.trim(),
       tags: [...new Set(document.getElementById("tags").value.split(",").map(tag => tag.trim()).filter(Boolean))],
-      color:   selectedEntryColor
+      section: byId("section-name").value.trim(),
+      page: byId("page-number").value.trim(),
+      color: selectedEntryColor
+  };
+  if (!byId("publication").hidden && JSON.stringify(readPublication()) !== initialPublication) {
+    fields.bibliography = readPublication();
+  }
+  if (!fields.text) {
+    byId("modal-text").focus();
+    return notify(t("Введите текст записи", "Enter some text"));
+  }
+  const creating = !currentEntryId;
+  const message = creating
+    ? { type: "ADD_ENTRY", sessionId: currentWork, entry: { ...fields, url: "", pageTitle: "" } }
+    : { type: "UPDATE_ENTRY", entryId: currentEntryId, fields };
+  const button = byId("modal-save");
+  button.disabled = true;
+  let saved;
+  try {
+    saved = await send(message);
+    if (saved.duplicate) {
+      if (!confirm(t("Такой текст уже есть. Сохранить ещё раз?", "This text already exists. Save again?"))) return;
+      saved = await send({ ...message, allowDuplicate: true });
     }
-  });
+  } finally {
+    button.disabled = false;
+  }
+  if (creating && saved.ok) notify(t("Заметка сохранена", "Note saved"));
   if (!saved.ok) return notify(t("Не удалось сохранить", "Save failed"));
   setEntryEditing(false);
-  document.getElementById("modal-entry").classList.add("hidden");
+  if (!isSplit() || creating) entryModal.classList.add("hidden");
   await loadAll();
 });
 
 document.getElementById("modal-delete").addEventListener("click", async () => {
-  if (!await confirmDelete(t("Удалить цитату вместе с комментарием?", "Delete this quote and its comment?"))) return;
+  if (!await confirmDelete(t("Удалить запись вместе с комментарием?", "Delete this entry and its comment?"))) return;
   if (!await removeEntry(currentEntryId)) return;
   document.getElementById("modal-entry").classList.add("hidden");
   await loadAll();
@@ -475,6 +645,7 @@ document.getElementById("btn-new-session").addEventListener("click", () => openS
 const search = document.getElementById("search");
 search.addEventListener("input", renderEntries);
 document.getElementById("reset-filters").addEventListener("click", () => {
+  sectionFilter = null;
   search.value = "";
   setFavorites(false);
   activeColorFilter = "";
@@ -490,19 +661,40 @@ document.getElementById("sort-select").addEventListener("change", e => {
 
 // ─── Export ───────────────────────────────────────────────────────────────────
 
-document.getElementById("btn-export-json").addEventListener("click", () => send({ type: "EXPORT_JSON" }));
-document.getElementById("btn-export-txt").addEventListener("click", () => send({ type: "EXPORT_TXT" }));
-document.getElementById("btn-export-md").addEventListener("click", () => send({ type: "EXPORT_MD" }));
+document.getElementById("btn-export-json").addEventListener("click", () => exportJson(state.sessions[state.activeSession]));
+document.getElementById("btn-export-txt").addEventListener("click", () => exportTxt(state.sessions[state.activeSession]));
+document.getElementById("btn-export-md").addEventListener("click", () => exportMarkdown(state.sessions[state.activeSession]));
 
 // ─── Live update from background ─────────────────────────────────────────────
 
 browser.storage.onChanged.addListener((changes, area) => {
-  if (area !== "local" || !changes.sessions) return;
+  if (area !== "local") return;
+  if (changes.trash && byId("trash-dialog").open) renderTrash();
+  if (!changes.sessions && !changes.trash) return;
   // Не обновляем пока открыта модалка цитаты — иначе сбросятся несохранённые изменения
   const modalOpen = !document.getElementById("modal-entry").classList.contains("hidden");
-  if (!modalOpen) loadAll();
+  if (!modalOpen || (isSplit() && reading())) loadAll();
 });
 
 // ─── Start ────────────────────────────────────────────────────────────────────
 
 loadAll();
+
+byId("btn-export-docx").onclick = () => exportWord(state.sessions[state.activeSession]);
+byId("references-open").onclick = () => {
+  const work = state.sessions[state.activeSession];
+  const { lines } = references(work.entries);
+  byId("refs-name").textContent = work.name;
+  byId("refs-list").textContent = lines.join("\n\n") || t("В работе пока нет источников", "No sources in this project yet");
+  byId("refs-status").textContent = "";
+  byId("refs-copy").disabled = !lines.length;
+  byId("refs-copy").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      byId("refs-status").textContent = t("Скопировано", "Copied");
+    } catch {
+      byId("refs-status").textContent = t("Выделите список и скопируйте вручную", "Select and copy the list manually");
+    }
+  };
+  byId("references").showModal();
+};

@@ -4,3 +4,5 @@ h1 { margin-top: 0; }
 h2 { font-size: 1.1rem; margin-top: 2rem; }
 select, kbd { background: var(--surface2); color: inherit; border: 1px solid var(--border); padding: 6px; border-radius: 6px; }
 select { font: inherit; margin-left: 1rem; }
+main > label { display: block; margin: 1rem 0 .25rem; }
+main > select { margin: 0; width: 100%; }

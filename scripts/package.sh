@@ -11,3 +11,14 @@ zip -q "$tmp/addon.zip" manifest.json theme.css locale.js ui.js icons/*.png \
 unzip -tq "$tmp/addon.zip"
 mv "$tmp/addon.zip" "$out"
 echo "$out"
+
+if [[ "${1:-}" == "--opera" ]]; then
+  mkdir "$tmp/opera"
+  unzip -q "$out" -d "$tmp/opera"
+  node scripts/opera.cjs "$tmp/opera"
+  (cd "$tmp/opera" && zip -qr ../opera.zip .)
+  unzip -tq "$tmp/opera.zip"
+  out="web-ext-artifacts/research-collector-opera-$version.zip"
+  mv "$tmp/opera.zip" "$out"
+  echo "$out"
+fi

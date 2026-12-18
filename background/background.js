@@ -23,41 +23,6 @@ function generateId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2);
 }
 
-// ─── Text Fragment helper ─────────────────────────────────────────────────────
-
-function buildSourceUrl(text, rawUrl) {
-  try {
-    const url = new URL(rawUrl);
-    const isPdf = url.pathname.toLowerCase().endsWith(".pdf") ||
-                  (url.searchParams.has("file") && rawUrl.toLowerCase().includes(".pdf"));
-    if (isPdf) return rawUrl;
-
-    const trimmed = text.trim().replace(/\s+/g, " ");
-    if (trimmed.length === 0) return rawUrl;
-
-    url.hash = "";
-    const base = url.toString();
-
-    let fragment;
-    if (trimmed.length <= 100) {
-      fragment = encodeTextFragment(trimmed);
-    } else {
-      const start = trimmed.slice(0, 50).trim();
-      const end = trimmed.slice(-50).trim();
-      fragment = encodeTextFragment(start) + "," + encodeTextFragment(end);
-    }
-
-    return base + "#:~:text=" + fragment;
-  } catch {
-    return rawUrl;
-  }
-}
-
-function encodeTextFragment(str) {
-  return encodeURIComponent(str)
-    .replace(/[!'()*]/g, c => "%" + c.charCodeAt(0).toString(16).toUpperCase());
-}
-
 // Storage writes replace the sessions object. Serialize read-modify-write cycles.
 let pending = Promise.resolve();
 function enqueue(task) {
@@ -79,7 +44,7 @@ async function pinWork(id) {
 
 async function getSessions() {
   const data = await getData();
-  return { sessions: data.sessions, activeSession: data.activeSession };
+  return { sessions: data.sessions, activeSession: data.activeSession, trashCount: data.trash?.length || 0 };
 }
 
 async function createSession(name, color) {
@@ -124,6 +89,13 @@ async function deleteSession(sessionId) {
 
 // ─── Entry operations ─────────────────────────────────────────────────────────
 
+function inheritSource(session, entry) {
+  if (entry.url) {
+    const known = session.entries.find(e => e.bibliography && publicationUrl(e) === publicationUrl(entry));
+    if (known) entry.bibliography = known.bibliography;
+  }
+}
+
 async function addEntry(entry, sessionId, allowDuplicate = false) {
   const data = await getData();
   const session = data.sessions[sessionId ?? data.activeSession];
@@ -132,6 +104,7 @@ async function addEntry(entry, sessionId, allowDuplicate = false) {
   if (!allowDuplicate && session.entries.some(e => normalize(e.text) === normalize(entry.text))) {
     return { ok: false, duplicate: true, sessionId: session.id };
   }
+  inheritSource(session, entry);
   session.entries.push({ id: generateId(), ...entry, savedAt: Date.now() });
   await setData(data);
   return { ok: true };
@@ -142,6 +115,12 @@ async function updateEntry(entryId, fields) {
   for (const session of Object.values(data.sessions)) {
     const idx = session.entries.findIndex(e => e.id === entryId);
     if (idx !== -1) {
+      if (fields.bibliography && session.entries[idx].url) {
+        const key = publicationUrl(session.entries[idx]);
+        for (const other of session.entries) {
+          if (publicationUrl(other) === key) other.bibliography = fields.bibliography;
+        }
+      }
       session.entries[idx] = { ...session.entries[idx], ...fields };
       await setData(data);
       return { ok: true };
@@ -174,6 +153,7 @@ async function changeTrash(id, restore) {
       data.activeSession = id;
     } else {
       const target = data.sessions[item.sessionId] || data.sessions[data.activeSession];
+      inheritSource(target, item.entry);
       target.entries.push(item.entry);
       data.activeSession = target.id;
     }
@@ -191,7 +171,9 @@ async function moveEntries(moves) {
     if (!source || !destination || (from && source.id !== from)) return { ok: false };
     if (source === destination) continue;
     const index = source.entries.findIndex(e => e.id === id);
-    destination.entries.push(...source.entries.splice(index, 1));
+    const [entry] = source.entries.splice(index, 1);
+    inheritSource(destination, entry);
+    destination.entries.push(entry);
     undo.unshift({ id, target: source.id, from: target });
   }
   if (!undo.length) return { ok: false };
@@ -199,71 +181,7 @@ async function moveEntries(moves) {
   return { ok: true, undo };
 }
 
-async function exportJson() {
-  const data = await getData();
-  const session = data.sessions[data.activeSession];
-  const blob = new Blob([JSON.stringify(session, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  await browser.downloads.download({
-    url,
-    filename: `${session.name.replace(/\s+/g, "_")}_sources.json`,
-    saveAs: true
-  });
-  return { ok: true };
-}
-
-async function exportTxt() {
-  const data = await getData();
-  const session = data.sessions[data.activeSession];
-  const text = session.entries.map((e, i) => {
-    let out = `[${i + 1}]${e.title ? " " + e.title : ""}\n${e.text}\n    — ${e.pageTitle}\n    ${e.url}\n    (сохранено: ${new Date(e.savedAt).toLocaleString("ru")})`;
-    if (e.comment) out += `\n    Комментарий: ${e.comment}`;
-    return out;
-  }).join("\n\n");
-
-  const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  await browser.downloads.download({
-    url,
-    filename: `${session.name.replace(/\s+/g, "_")}_sources.txt`,
-    saveAs: true
-  });
-  return { ok: true };
-}
-
-async function exportMarkdown() {
-  const data = await getData();
-  const session = data.sessions[data.activeSession];
-  const date = new Date().toLocaleDateString("ru");
-
-  let md = `# ${session.name}\n\n_Экспорт: ${date}_\n\n---\n\n`;
-
-  session.entries.forEach((e, i) => {
-    if (e.title) md += `## ${e.title}\n\n`;
-    md += `> ${e.text.replace(/\n/g, "\n> ")}\n\n`;
-    const sourceLabel = e.pageTitle || e.url;
-    md += `**Источник:** [${sourceLabel}](${e.url})\n\n`;
-    if (e.comment) md += `**Комментарий:** ${e.comment}\n\n`;
-    md += `---\n\n`;
-  });
-
-  const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  await browser.downloads.download({
-    url,
-    filename: `${session.name.replace(/\s+/g, "_")}_sources.md`,
-    saveAs: true
-  });
-  return { ok: true };
-}
-
 // ─── Контекстное меню ─────────────────────────────────────────────────────────
-
-browser.contextMenus.create({
-  id: "save-quote",
-  title: t("Сохранить цитату в Research Collector", "Save quote to Research Collector"),
-  contexts: ["selection"]
-});
 
 const menuPrefix = "save-in:";
 const menuNames = new Map();
@@ -293,13 +211,27 @@ function syncWorkMenus(sessions = {}) {
   }
 }
 
-browser.storage.local.get("sessions").then(data => syncWorkMenus(data.sessions));
-browser.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && changes.sessions) syncWorkMenus(changes.sessions.newValue);
-});
+// MV3 keeps menu items across worker restarts, but the menuNames cache is new.
+function createMenus() {
+  browser.contextMenus.create({
+    id: "save-quote",
+    title: t("Сохранить цитату в Research Collector", "Save quote to Research Collector"),
+    contexts: ["selection"]
+  });
+  browser.contextMenus.create({
+    id: "annotate", title: t("Сохранить с комментарием…", "Save with a comment…"), contexts: ["selection"]
+  });
+  return browser.storage.local.get("sessions").then(data => syncWorkMenus(data.sessions));
+}
 
-browser.contextMenus.create({
-  id: "annotate", title: t("Сохранить с комментарием…", "Save with a comment…"), contexts: ["selection"]
+const menusReady = browser.runtime.getManifest?.().manifest_version === 3
+  ? new Promise(resolve => browser.contextMenus.removeAll(resolve)).then(createMenus)
+  : createMenus();
+
+browser.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes.sessions) {
+    menusReady.then(() => syncWorkMenus(changes.sessions.newValue));
+  }
 });
 
 const drafts = new Map();
@@ -315,10 +247,11 @@ async function openDraft(draft) {
 
 let badgeTimer;
 function badge(text) {
-  if (!browser.browserAction) return;
-  browser.browserAction.setBadgeText({ text });
+  const action = browser.action || browser.browserAction;
+  if (!action) return;
+  action.setBadgeText({ text });
   clearTimeout(badgeTimer);
-  badgeTimer = setTimeout(() => browser.browserAction.setBadgeText({ text: "" }), 3000);
+  badgeTimer = setTimeout(() => action.setBadgeText({ text: "" }), 3000);
 }
 
 browser.contextMenus.onClicked.addListener(async (info, tab) => {
@@ -362,9 +295,6 @@ browser.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       case "RESTORE_BACKUP": return restoreBackup(msg.input);
       case "GET_TRASH": return getData().then(data => data.trash || []);
       case "CHANGE_TRASH": return changeTrash(msg.id, msg.restore);
-      case "EXPORT_JSON":      return exportJson();
-      case "EXPORT_TXT":       return exportTxt();
-      case "EXPORT_MD":        return exportMarkdown();
       default: return { ok: false, error: "Unknown message type" };
     }
   };
