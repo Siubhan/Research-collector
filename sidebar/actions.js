@@ -6,14 +6,14 @@ const selected = new Set();
 
 function scopeEntries() {
   const works = byId("global").checked ? Object.values(state.sessions) : [state.sessions[state.activeSession]];
-  return works.flatMap(work => work.entries.map(entry => ({
+  return works.filter(w => !w.archived).flatMap(work => work.entries.map(entry => ({
     ...entry, workId: work.id, workName: work.name, workColor: work.color
   })));
 }
 
 function editorSnapshot() {
   return JSON.stringify(["modal-title", "modal-text", "modal-comment", "tags", "page-number", "section-name", "pub-title", "pub-author", "pub-publisher", "pub-year"]
-    .map(id => byId(id).value).concat(selectedEntryColor));
+    .map(id => byId(id).value).concat(selectedEntryColor, formatted, ...noteLinks));
 }
 
 function dirty() {
@@ -21,7 +21,10 @@ function dirty() {
 }
 
 function canDiscard() {
-  return !dirty() || confirm(t("Закрыть без сохранения изменений?", "Discard unsaved changes?"));
+  if (!dirty()) return true;
+  if (!confirm(t("Удалить черновик и закрыть?", "Discard draft and close?"))) return false;
+  clearDraft();
+  return true;
 }
 
 window.addEventListener("beforeunload", event => {
@@ -130,6 +133,7 @@ byId("options").onclick = () => browser.runtime.openOptionsPage();
 document.addEventListener("keydown", event => {
   if (exportMenu.matches(":popover-open") || document.querySelector("dialog[open]") || picker.open) return;
   if (event.key === "Escape") {
+    if (entryModal.classList.contains("focus-mode")) return toggleFocus(false);
     if (!byId("modal-move").classList.contains("hidden")) byId("modal-move-close").click();
     else if (!byId("modal-session").classList.contains("hidden")) byId("modal-session-close").click();
     else if (!entryModal.classList.contains("hidden")) byId("modal-close").click();

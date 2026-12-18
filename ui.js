@@ -1,4 +1,10 @@
 const labels = {
+  "Вручную": "Manual", "Фильтры": "Filters", "Все записи": "All entries",
+  "Использование": "Usage", "Использованные": "Used", "Неиспользованные": "Unused",
+  "Ширина списка": "List width", "Режим чтения": "Reading mode", "Закрепить": "Pin",
+  "Жирный": "Bold", "Курсив": "Italic", "Список": "List",
+  "История изменений": "Version history", "Связанные записи": "Linked entries",
+  "Цветовые метки": "Color labels", "Предыдущая или следующая запись": "Previous or next entry",
   "Экспорт": "Export",
   "Данные": "Data",
   "Настройки": "Settings",
@@ -140,4 +146,39 @@ browser.storage.local.get([...Object.keys(appearance), "welcomed"]).then(setting
     welcome.showModal();
     welcome.onclose = () => browser.storage.local.set({ welcomed: true });
   }
+});
+
+const palette = ["#7c6af7","#f76a6a","#6af7a0","#f7c46a","#6ac8f7","#f76ac8","#a0f76a","#f7a06a"];
+let colorNames = {};
+function applyColors(names = {}) {
+  colorNames = names;
+  const panel = document.getElementById("color-names");
+  if (panel && !panel.childElementCount) {
+    for (const color of palette) {
+      const row = document.createElement("label");
+      row.style.setProperty("--dot", color);
+      const input = document.createElement("input");
+      input.maxLength = 36;
+      input.placeholder = color;
+      input.setAttribute("aria-label", t("Метка ", "Label ") + color);
+      input.value = names[color] || "";
+      input.onchange = () => {
+        colorNames[color] = input.value.trim();
+        browser.storage.local.set({ colorNames });
+      };
+      row.append(input);
+      panel.append(row);
+    }
+  }
+  if (!document.getElementById("entry-color-picker")) return;
+  for (const swatch of document.querySelectorAll("#entry-color-picker [data-color]")) {
+    const color = swatch.dataset.color;
+    if (color) swatch.title = names[color] || color;
+    swatch.setAttribute("aria-label", swatch.title);
+  }
+  if (document.getElementById("color-filter") && typeof renderColorFilter === "function") renderColorFilter();
+}
+browser.storage.local.get("colorNames").then(settings => applyColors(settings.colorNames));
+browser.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes.colorNames) applyColors(changes.colorNames.newValue);
 });

@@ -58,7 +58,7 @@ async function createSession(name, color) {
 
 async function renameSession(sessionId, name, color) {
   const data = await getData();
-  if (!data.sessions[sessionId]) return { ok: false, error: "Session not found" };
+  if (!data.sessions[sessionId] || data.sessions[sessionId].archived) return { ok: false, error: "Session not found" };
   if (name !== undefined) data.sessions[sessionId].name = name;
   if (color !== undefined) data.sessions[sessionId].color = color;
   await setData(data);
@@ -67,21 +67,47 @@ async function renameSession(sessionId, name, color) {
 
 async function switchSession(sessionId) {
   const data = await getData();
-  if (!data.sessions[sessionId]) return { ok: false, error: "Session not found" };
+  if (!data.sessions[sessionId] || data.sessions[sessionId].archived) return { ok: false, error: "Session not found" };
   data.activeSession = sessionId;
+  await setData(data);
+  return { ok: true };
+}
+
+async function archiveWork(id) {
+  const data = await getData();
+  const work = data.sessions[id];
+  if (!work) return { ok: false };
+  work.archived = !work.archived;
+  if (work.archived && data.activeSession === id) {
+    const next = Object.values(data.sessions).find(w => !w.archived);
+    if (!next) return { ok: false };
+    data.activeSession = next.id;
+  }
+  await setData(data);
+  return { ok: true };
+}
+
+async function reorderEntry({ sessionId, id, target, after }) {
+  const data = await getData();
+  const entries = data.sessions[sessionId]?.entries;
+  const source = entries?.find(e => e.id === id);
+  const anchor = entries?.find(e => e.id === target);
+  if (!source || !anchor || source === anchor || !!source.pinned !== !!anchor.pinned) return { ok: false };
+  entries.splice(entries.indexOf(source), 1);
+  entries.splice(entries.indexOf(anchor) + (after ? 1 : 0), 0, source);
   await setData(data);
   return { ok: true };
 }
 
 async function deleteSession(sessionId) {
   const data = await getData();
-  const ids = Object.keys(data.sessions);
+  const ids = Object.keys(data.sessions).filter(id => !data.sessions[id].archived);
   if (ids.length <= 1) return { ok: false, error: "Cannot delete last session" };
   if (!data.sessions[sessionId]) return { ok: false };
   (data.trash ||= []).push({ work: data.sessions[sessionId] });
   delete data.sessions[sessionId];
   if (data.activeSession === sessionId) {
-    data.activeSession = Object.keys(data.sessions)[0];
+    data.activeSession = ids.find(id => id !== sessionId);
   }
   await setData(data);
   return { ok: true, activeSession: data.activeSession };
@@ -99,7 +125,7 @@ function inheritSource(session, entry) {
 async function addEntry(entry, sessionId, allowDuplicate = false) {
   const data = await getData();
   const session = data.sessions[sessionId ?? data.activeSession];
-  if (!session?.entries) return { ok: false, error: "Session not found" };
+  if (!session?.entries || session.archived) return { ok: false, error: "Session not found" };
   const normalize = value => value.trim().replace(/\s+/g, " ");
   if (!allowDuplicate && session.entries.some(e => normalize(e.text) === normalize(entry.text))) {
     return { ok: false, duplicate: true, sessionId: session.id };
@@ -115,6 +141,12 @@ async function updateEntry(entryId, fields) {
   for (const session of Object.values(data.sessions)) {
     const idx = session.entries.findIndex(e => e.id === entryId);
     if (idx !== -1) {
+      const entry = session.entries[idx];
+      if (["text", "title", "comment"].some(key => key in fields && (entry[key] || "") !== fields[key])) {
+        const version = { text: entry.text, title: entry.title || "", comment: entry.comment || "",
+          formatted: !!entry.formatted, at: Date.now() };
+        entry.history = [version, ...(entry.history || [])].slice(0, 10);
+      }
       if (fields.bibliography && session.entries[idx].url) {
         const key = publicationUrl(session.entries[idx]);
         for (const other of session.entries) {
@@ -154,9 +186,16 @@ async function changeTrash(id, restore) {
     } else {
       const target = data.sessions[item.sessionId] || data.sessions[data.activeSession];
       inheritSource(target, item.entry);
+      target.archived = false;
       target.entries.push(item.entry);
       data.activeSession = target.id;
     }
+  }
+  if (!restore) {
+    const keys = item.work
+      ? ["draft:new:" + id, ...item.work.entries.map(e => "draft:" + e.id)]
+      : ["draft:" + id];
+    await browser.storage.local.remove(keys);
   }
   await setData(data);
   return { ok: true };
@@ -168,7 +207,7 @@ async function moveEntries(moves) {
   for (const { id, target, from } of moves) {
     const source = Object.values(data.sessions).find(s => s.entries.some(e => e.id === id));
     const destination = data.sessions[target];
-    if (!source || !destination || (from && source.id !== from)) return { ok: false };
+    if (!source || !destination || destination.archived || (from && source.id !== from)) return { ok: false };
     if (source === destination) continue;
     const index = source.entries.findIndex(e => e.id === id);
     const [entry] = source.entries.splice(index, 1);
@@ -187,7 +226,7 @@ const menuPrefix = "save-in:";
 const menuNames = new Map();
 
 function syncWorkMenus(sessions = {}) {
-  const works = Object.values(sessions);
+  const works = Object.values(sessions).filter(w => !w.archived);
   if (works.length < 2) {
     if (menuNames.size) browser.contextMenus.remove("save-in");
     menuNames.clear();
@@ -197,7 +236,7 @@ function syncWorkMenus(sessions = {}) {
     browser.contextMenus.create({ id: "save-in", title: t("Сохранить цитату в…", "Save quote to…"), contexts: ["selection"] });
   }
   for (const id of menuNames.keys()) {
-    if (!sessions[id]) {
+    if (!sessions[id] || sessions[id].archived) {
       browser.contextMenus.remove(menuPrefix + id);
       menuNames.delete(id);
     }
@@ -281,6 +320,8 @@ browser.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         drafts.delete(msg.key);
         return draft || null;
       }
+      case "ARCHIVE_WORK": return archiveWork(msg.sessionId);
+      case "REORDER_ENTRY": return reorderEntry(msg);
       case "PIN_WORK": return pinWork(msg.sessionId);
       case "MOVE_ENTRIES": return moveEntries(msg.moves);
       case "GET_SESSIONS":     return getSessions();

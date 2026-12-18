@@ -59,7 +59,7 @@ async function loadAll() {
   state = res;
   if (reading()) {
     const fresh = scopeEntries().find(entry => entry.id === currentEntryId);
-    if (!fresh) entryModal.classList.add("hidden");
+    if (!fresh) { toggleFocus(false); entryModal.classList.add("hidden"); }
     else if (isSplit()) {
       const body = entryModal.querySelector(".modal-body");
       const scroll = body.scrollTop;
@@ -146,7 +146,7 @@ function renderSessions() {
   const pinnedHeading = makeElement("h2", "work-group pinned-heading", t("Закреплённые", "Pinned"));
   const otherHeading = makeElement("h2", "work-group other-heading", t("Остальные работы", "Other projects"));
   list.replaceChildren(pinnedHeading, otherHeading);
-  const sessions = Object.values(state.sessions).sort((a,b) => Number(!!b.pinned) - Number(!!a.pinned));
+  const sessions = Object.values(state.sessions).filter(w => !w.archived).sort((a,b) => Number(!!b.pinned) - Number(!!a.pinned));
   sessions.forEach(s => {
     const chip = document.createElement("div");
     chip.className = "session-chip" + (s.id === state.activeSession ? " active" : "");
@@ -155,7 +155,13 @@ function renderSessions() {
       "M7 3h10l-2 2v5l4 4v1H5v-1l4-4V5ZM12 15v7");
     pin.setAttribute("aria-pressed", String(!!s.pinned));
     const actions = makeElement("div", "chip-actions");
-    actions.append(pin,
+    const archive = workAction("chip-archive", t("В архив", "Archive"), "M3 4h18v5H3ZM5 9v11h14V9M10 13h4");
+    archive.disabled = sessions.length === 1;
+    archive.onclick = event => {
+      event.stopPropagation();
+      changeArchive(s.id);
+    };
+    actions.append(archive, pin,
       workAction("chip-edit", t("Редактировать", "Edit"), "M4 16 17 3l4 4L8 20l-5 1ZM14 6l4 4"),
       workAction("chip-del", t("Удалить", "Delete"), "M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"));
     const folder = lineIcon("M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z");
@@ -208,12 +214,13 @@ function renderSessions() {
     });
     list.insertBefore(chip, s.pinned ? otherHeading : null);
   });
+  renderArchive();
   filterWorks();
 }
 
 // ─── Color filter ─────────────────────────────────────────────────────────────
 
-const PALETTE = ["#7c6af7","#f76a6a","#6af7a0","#f7c46a","#6ac8f7","#f76ac8","#a0f76a","#f7a06a"];
+
 
 function renderColorFilter() {
   const session = state.sessions[state.activeSession];
@@ -230,7 +237,8 @@ function renderColorFilter() {
     const btn = document.createElement("button");
     btn.className = "filter-dot" + (activeColorFilter === color ? " active" : "");
     btn.style.background = color;
-    btn.title = t("Фильтр по цвету ", "Filter by color ") + color;
+    btn.title = t("Фильтр по цвету ", "Filter by color ") + (colorNames[color] || color);
+    btn.setAttribute("aria-label", btn.title);
     btn.setAttribute("aria-pressed", String(activeColorFilter === color));
     btn.addEventListener("click", () => {
       activeColorFilter = activeColorFilter === color ? "" : color;
@@ -238,6 +246,7 @@ function renderColorFilter() {
       renderEntries();
     });
     container.appendChild(btn);
+    if (activeColorFilter === color && colorNames[color]) container.append(makeElement("small", "active-label", colorNames[color]));
   });
 }
 
@@ -294,6 +303,8 @@ function getSortedFilteredEntries(query = "") {
   let entries = scopeEntries();
   if (sectionFilter !== null) entries = entries.filter(e => (e.section || "") === sectionFilter);
 
+  if (usage.value) entries = entries.filter(e => !!e.used === (usage.value === "used"));
+  if (originFilter.value) entries = entries.filter(e => publicationUrl(e) === originFilter.value);
   if (favoritesOnly) entries = entries.filter(e => e.favorite);
   // Фильтр по тексту
   const q = query.toLowerCase().trim();
@@ -332,10 +343,11 @@ function getSortedFilteredEntries(query = "") {
       break;
   }
 
-  return entries;
+  return entries.sort((a,b) => Number(!!b.pinned) - Number(!!a.pinned));
 }
 
 function renderEntries() {
+  syncFilters();
   renderSections();
   const query = search.value;
   const session = state.sessions[state.activeSession];
@@ -347,10 +359,11 @@ function renderEntries() {
   const entries = getSortedFilteredEntries(query);
 
   if (isSplit() && reading() && (selecting || !entries.some(entry => entry.id === currentEntryId))) {
+    toggleFocus(false);
     entryModal.classList.add("hidden");
   }
   updateSelection(entries);
-  const filtered = Boolean(sectionFilter !== null || query.trim() || activeColorFilter || favoritesOnly);
+  const filtered = Boolean(usage.value || originFilter.value || sectionFilter !== null || query.trim() || activeColorFilter || favoritesOnly);
   document.getElementById("search-summary").hidden = !filtered;
   document.getElementById("result-count").textContent =
     t(`Найдено ${entries.length} из ${scopeEntries().length}`, `${entries.length} of ${scopeEntries().length}`);
@@ -402,6 +415,7 @@ function renderEntries() {
     const source = sourceLabel + pageLabel(entry);
     meta.append(makeElement("span", "entry-source", source, source));
     if (entry.section) meta.append(makeElement("span", "entry-source", entry.section, entry.section));
+    if (entry.pinned) meta.prepend(makeElement("span", "entry-used", t("Закреплено", "Pinned")));
     if (entry.used) meta.append(makeElement("span", "entry-used", t("Использовано", "Used")));
     if (entry.comment) {
       const comment = makeElement("span", "comment-mark", "", t("Комментарий", "Comment"));
@@ -412,6 +426,7 @@ function renderEntries() {
     card.append(marker, makeElement("button", "entry-delete-btn", "×", t("Удалить", "Delete")));
     if (entry.title) card.append(makeElement("div", "entry-title", entry.title));
     card.append(makeElement("div", "entry-text", (entry.favorite ? "★ " : "") + entry.text), meta);
+    decorateCard(card, entry, query);
     card.querySelector(".entry-delete-btn").addEventListener("click", async e => {
       e.stopPropagation();
       if (!await confirmDelete(t("Удалить запись вместе с комментарием?", "Delete this entry and its comment?"))) return;
@@ -466,9 +481,11 @@ const editButton = document.getElementById("modal-edit");
 
 function setEntryEditing(editing) {
   entryModal.classList.toggle("editing", editing);
-  document.querySelector(".app").inert = editing;
+  if (editing) toggleFocus(false);
+  document.querySelector(".app").inert = editing || entryModal.classList.contains("focus-mode");
   if (editing) {
     originalFields = editorSnapshot();
+    offerDraft();
     entryModal.querySelector(".entry-editor").append(byId("reading-source"));
   } else {
     byId("preview-comment").before(byId("reading-source"));
@@ -492,7 +509,7 @@ function readPublication() {
 
 function openEntryModal(entry) {
   byId("entry-heading").textContent = entry.url ? t("Цитата", "Quote") : t("Заметка", "Note");
-  editButton.hidden = !entry.id;
+  editButton.hidden = false;
   byId("section-name").value = entry.id ? entry.section || "" : sectionFilter || "";
   const names = sectionNames(state.sessions[entry.workId]?.entries || []);
   byId("section-list").replaceChildren(...names.map(name => new Option(name, name)));
@@ -515,6 +532,10 @@ function openEntryModal(entry) {
   document.getElementById("preview-comment").textContent = entry.comment || "";
   editButton.onclick = () => {
     if (!canDiscard()) return;
+    if (!entry.id) {
+      setEntryEditing(false);
+      return byId("modal-close").click();
+    }
     if (entryModal.classList.contains("editing")) openEntryModal(entry);
     else setEntryEditing(true);
   };
@@ -534,6 +555,7 @@ function openEntryModal(entry) {
   document.getElementById("modal-date").textContent =
     entry.savedAt ? new Date(entry.savedAt).toLocaleString("ru") : state.sessions[currentWork]?.name || "";
 
+  setupStudio(entry);
   updateEntrySwatches();
   updateTextStats();
   for (const card of document.querySelectorAll(".entry-card")) {
@@ -553,12 +575,14 @@ function updateEntrySwatches() {
 document.querySelectorAll("#entry-color-picker .color-swatch").forEach(btn => {
   btn.addEventListener("click", () => {
     selectedEntryColor = btn.dataset.color;
+    saveDraft();
     updateEntrySwatches();
   });
 });
 
 document.getElementById("modal-close").addEventListener("click", () => {
-  if (!canDiscard()) return;
+  if (dirty()) saveDraft();
+  toggleFocus(false);
   setEntryEditing(false);
   loadAll();
   document.getElementById("modal-entry").classList.add("hidden");
@@ -572,7 +596,7 @@ document.getElementById("modal-save").addEventListener("click", async () => {
       tags: [...new Set(document.getElementById("tags").value.split(",").map(tag => tag.trim()).filter(Boolean))],
       section: byId("section-name").value.trim(),
       page: byId("page-number").value.trim(),
-      color: selectedEntryColor
+      links: [...noteLinks], formatted, color: selectedEntryColor
   };
   if (!byId("publication").hidden && JSON.stringify(readPublication()) !== initialPublication) {
     fields.bibliography = readPublication();
@@ -599,6 +623,7 @@ document.getElementById("modal-save").addEventListener("click", async () => {
   }
   if (creating && saved.ok) notify(t("Заметка сохранена", "Note saved"));
   if (!saved.ok) return notify(t("Не удалось сохранить", "Save failed"));
+  clearDraft();
   setEntryEditing(false);
   if (!isSplit() || creating) entryModal.classList.add("hidden");
   await loadAll();
@@ -620,7 +645,7 @@ function showMove(ids, exclude) {
   moveList.innerHTML = "";
 
   Object.values(state.sessions)
-    .filter(s => s.id !== exclude)
+    .filter(s => !s.archived && s.id !== exclude)
     .forEach(s => {
       const btn = document.createElement("button");
       btn.className = "move-session-btn";
@@ -699,6 +724,7 @@ const search = document.getElementById("search");
 search.addEventListener("input", renderEntries);
 document.getElementById("reset-filters").addEventListener("click", () => {
   sectionFilter = null;
+  usage.value = originFilter.value = "";
   search.value = "";
   setFavorites(false);
   activeColorFilter = "";
